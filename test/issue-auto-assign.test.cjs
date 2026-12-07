@@ -1,12 +1,15 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const groups = require('../groups.json');
-const { NO_YQ } = require('./helpers.cjs');
+const helpers = require('./helpers.cjs');
 
-// The shared test reads the workflow with yq as it loads, so where yq is not
-// on PATH it is not loaded, and one skipped case stands for it.
-if (NO_YQ) {
-  test('the shared test of the issue auto-assignment workflow', { skip: NO_YQ }, () => {});
+// The shared test reads the workflow with yq as it loads and runs the
+// workflow's step with bash, so where yq is not on PATH or bash does not run it
+// is not loaded, and one skipped case stands for it. bash is asked about only
+// where yq is there.
+const skip = helpers.NO_YQ || helpers.NO_BASH;
+if (skip) {
+  test('the shared test of the issue auto-assignment workflow', { skip }, () => {});
 } else {
   require('../shared/.github/tests/issue-auto-assign.test.cjs');
 }

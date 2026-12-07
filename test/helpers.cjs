@@ -53,6 +53,22 @@ const NO_YQ = process.env.GITHUB_ACTIONS !== 'true'
   && Boolean(spawnSync('yq', ['--version'], { encoding: 'utf8' }).error)
   && 'yq is not on PATH';
 
+// Why a case that runs a script with bash does not run here, or false where it
+// runs: it skips where `bash -c 'exit 0'` does not end with 0, except on GitHub
+// Actions. In PowerShell on Windows `bash` is the launcher of WSL, which ends
+// with 1 where the distribution it starts holds no bash. The first case that
+// reads the answer asks, and a file that reads none does not: asking starts WSL
+// there.
+let noBash;
+function askBash() {
+  if (noBash === undefined) {
+    noBash = process.env.GITHUB_ACTIONS !== 'true'
+      && spawnSync('bash', ['-c', 'exit 0']).status !== 0
+      && 'bash does not run here';
+  }
+  return noBash;
+}
+
 // What the archive holds, by name and by the digest of its bytes. Reading the
 // bytes is the point: namelist() alone answers for the names only.
 function heldInZip(dir, archive) {
@@ -114,6 +130,7 @@ module.exports = {
   withFixtureDir,
   SYMLINK_SKIP,
   NO_YQ,
+  get NO_BASH() { return askBash(); },
   heldInZip,
   namesOnWindows
 };

@@ -9,7 +9,8 @@ const { test } = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { ROOT, shared, NO_YQ } = require('./helpers.cjs');
+const helpers = require('./helpers.cjs');
+const { ROOT, shared, NO_YQ } = helpers;
 
 const OWN = path.join(ROOT, '.github', 'workflows', 'dependabot-auto-merge.yml');
 const SHARED = shared('.github', 'workflows', 'dependabot-auto-merge.yml');
@@ -27,7 +28,7 @@ test("this repository's auto-merge workflow is the shared one but for the action
     '.github/workflows/dependabot-auto-merge.yml differs from shared/.github/workflows/dependabot-auto-merge.yml');
 });
 
-test("this repository's auto-merge workflow passes the shared workflow's test", { skip: NO_YQ }, () => {
+test("this repository's auto-merge workflow passes the shared workflow's test", { skip: NO_YQ || helpers.NO_BASH }, () => {
   const run = spawnSync('bash', [SHARED_TEST], {
     encoding: 'utf8', env: { ...process.env, WORKFLOW_FILE: OWN },
   });
