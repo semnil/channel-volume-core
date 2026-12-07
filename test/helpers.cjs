@@ -55,17 +55,19 @@ const NO_YQ = process.env.GITHUB_ACTIONS !== 'true'
   && 'yq is not on PATH';
 
 // Why a case that runs a script with bash does not run here, or false where it
-// runs: it skips where `bash -c 'exit 0'` does not end with 0, except on GitHub
-// Actions. In PowerShell on Windows `bash` is the launcher of WSL, which ends
-// with 1 where the distribution it starts holds no bash. The first case that
-// reads the answer asks, and a file that reads none does not: asking starts WSL
-// there.
+// runs: it skips where bash does not find this file by the path this process
+// has for it, except on GitHub Actions. In PowerShell on Windows `bash` is the
+// launcher of WSL. It ends with 1 where the distribution it starts holds no
+// bash, and where that distribution holds one, its bash finds no file by a path
+// that starts with a drive letter, which is how these tests hand it a script.
+// The first case that reads the answer asks, and a file that reads none does
+// not: asking starts WSL there.
 let noBash;
 function askBash() {
   if (noBash === undefined) {
     noBash = process.env.GITHUB_ACTIONS !== 'true'
-      && spawnSync('bash', ['-c', 'exit 0']).status !== 0
-      && 'bash does not run here';
+      && spawnSync('bash', ['-c', 'test -f "$1"', 'bash', __filename]).status !== 0
+      && 'bash does not run a script of this tree here';
   }
   return noBash;
 }
