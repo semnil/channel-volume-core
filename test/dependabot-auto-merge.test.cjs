@@ -15,6 +15,10 @@ const { ROOT, shared, NO_YQ } = helpers;
 const OWN = path.join(ROOT, '.github', 'workflows', 'dependabot-auto-merge.yml');
 const SHARED = shared('.github', 'workflows', 'dependabot-auto-merge.yml');
 const SHARED_TEST = shared('.github', 'tests', 'dependabot-auto-merge-test.sh');
+// The shared test takes the workflow by a path from the tree it stands in, here
+// shared/, or by one that starts with a slash. A path that starts with a drive
+// letter, as an absolute path does on Windows, it reads as the former.
+const OWN_FROM_SHARED = path.relative(shared(), OWN).split(path.sep).join('/');
 
 // A workflow with the commit and version of each action it names left out.
 const withoutPins = (text) => text.replace(/^(\s*-?\s*uses:\s+[\w.-]+\/[\w.-]+)@[0-9a-f]{40} # v\d+\.\d+\.\d+$/gm, '$1');
@@ -30,7 +34,7 @@ test("this repository's auto-merge workflow is the shared one but for the action
 
 test("this repository's auto-merge workflow passes the shared workflow's test", { skip: NO_YQ || helpers.NO_BASH }, () => {
   const run = spawnSync('bash', [SHARED_TEST], {
-    encoding: 'utf8', env: { ...process.env, WORKFLOW_FILE: OWN },
+    encoding: 'utf8', env: { ...process.env, WORKFLOW_FILE: OWN_FROM_SHARED },
   });
   assert.equal(run.status, 0, run.stdout + run.stderr);
   const summary = run.stdout.match(/^(\d+) checks, 0 failed$/m);
