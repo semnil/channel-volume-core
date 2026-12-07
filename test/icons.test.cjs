@@ -7,7 +7,7 @@ const { test } = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { shared, PACKAGE, writeCore, withFixtureDir } = require('./helpers.cjs');
+const { shared, PACKAGE, writeCore, withFixtureDir, started } = require('./helpers.cjs');
 
 const SOURCE = fs.readFileSync(shared('gen_icons.py'), 'utf8');
 // The names gen_icons.py writes, one for each of its sizes.
@@ -36,8 +36,9 @@ function iconBox(dir, config, source = SOURCE) {
   if (config !== undefined) writeCore(dir, config);
 }
 
-const draw = (dir, cwd) => spawnSync('python3', ['-B', path.join(dir, 'gen_icons.py')],
-  { cwd, encoding: 'utf8' });
+const draw = (dir, cwd) => started(
+  spawnSync('python3', ['-B', path.join(dir, 'gen_icons.py')], { cwd, encoding: 'utf8' }),
+  'python3 -B gen_icons.py');
 
 // Each drawn icon's size, its colours by how many opaque pixels carry each,
 // and the pixels the largest one has inside the tallest bar and in its

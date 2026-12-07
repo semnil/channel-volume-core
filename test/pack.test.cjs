@@ -10,7 +10,8 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawnSync } = require('node:child_process');
 const {
-  shared, PACKAGE, zipName, writeCore, withFixtureDir, SYMLINK_SKIP, heldInZip, namesOnWindows
+  shared, PACKAGE, zipName, writeCore, withFixtureDir, SYMLINK_SKIP, heldInZip, namesOnWindows,
+  started
 } = require('./helpers.cjs');
 
 const PACK = shared('pack.py');
@@ -19,8 +20,9 @@ const PACK = shared('pack.py');
 // extension files. pack.py keeps them out of the store package too.
 const SCRATCH_DIRS = ['work', '.claude'];
 
-const runPack = (box, args) => spawnSync('python3', ['-B', 'pack.py', ...args],
-  { cwd: box, encoding: 'utf8' });
+const runPack = (box, args) => started(
+  spawnSync('python3', ['-B', 'pack.py', ...args], { cwd: box, encoding: 'utf8' }),
+  `python3 -B pack.py ${args.join(' ')}`);
 const listedBy = (run) => run.stdout.split('\n').map((line) => line.trim()).filter(Boolean);
 
 // The tree carries a link to content.js under a name nothing references when
