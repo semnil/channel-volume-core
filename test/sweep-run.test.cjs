@@ -96,15 +96,30 @@ const signalAtClaim = (fromIo) => [
   'syncBuiltinESMExports();',
   ''
 ].join('\n');
+// Loaded ahead of the sweep: `sh` cannot be started, as where it is not on
+// PATH. Every other command is started as it would be.
+const WITHOUT_SH = [
+  "import childProcess from 'node:child_process';",
+  "import { syncBuiltinESMExports } from 'node:module';",
+  'const spawnSync = childProcess.spawnSync;',
+  'childProcess.spawnSync = function (command, ...rest) {',
+  "  if (command !== 'sh') return spawnSync.call(this, command, ...rest);",
+  "  const error = Object.assign(new Error('spawnSync sh ENOENT'), { code: 'ENOENT' });",
+  '  return { error, status: null, signal: null, output: null, pid: 0, stdout: null, stderr: null };',
+  '};',
+  'syncBuiltinESMExports();',
+  ''
+].join('\n');
 const WINDOWS_SIGNALS = process.platform === 'win32'
   && 'Windows ends a process a signal is sent to rather than handing the signal to its handler';
 // On Windows a suite that sends itself SIGKILL ends with exit status 1, and
 // the sweep that started it is told of no signal.
 const SIGNAL_ENDS_AS_STATUS = process.platform === 'win32'
   && 'Windows reports a process a signal ended by an exit status, with no signal';
-// Why a case whose sweep runs a confirming command does not run here, or false
-// where it runs: the sweep hands that command to `sh`, and the case skips where
-// `sh` is not on PATH, except on GitHub Actions.
+// Why a case whose sweep is given a confirming command does not run here, or
+// false where it runs: the sweep hands that command to `sh` and refuses where
+// `sh` cannot be started, so the case skips where `sh` is not on PATH, except
+// on GitHub Actions.
 const NO_SH = process.env.GITHUB_ACTIONS !== 'true'
   && Boolean(spawnSync('sh', ['-c', 'exit 0']).error)
   && 'sh is not on PATH';
@@ -138,10 +153,10 @@ function box(files = {}) {
       ['tools/mutation/sweep.mjs', '.', 'src.js', ...(command.length ? command : ['node', 'suite.js'])],
       { cwd: dir, encoding: 'utf8', env: envWith(knobs), timeout: TIMEOUT }),
     // The sweep of `node suite.js`, started without waiting on it, with node's
-    // own options ahead of it.
-    start: (nodeArgs = []) => spawn('node',
+    // own options ahead of it and the knobs a case names.
+    start: (nodeArgs = [], knobs = {}) => spawn('node',
       [...nodeArgs, 'tools/mutation/sweep.mjs', '.', 'src.js', 'node', 'suite.js'],
-      { cwd: dir, env: envWith({}) }),
+      { cwd: dir, env: envWith(knobs) }),
     has: (name) => fs.existsSync(path.join(dir, name)),
     read: (name) => fs.readFileSync(path.join(dir, name), 'utf8'),
     locked: () => fs.existsSync(path.join(dir, '.mutation-sweep-running'))
@@ -368,7 +383,7 @@ test('a confirming command judges the survivors again, where it can', { skip: NO
   }
 });
 
-test('without a confirming command, or with nothing standing, none is run', () => {
+test('without a confirming command, or with nothing standing, none is run', { skip: NO_SH }, () => {
   const b = box({
     'ran.js': 'require("fs").writeFileSync("confirm-ran.txt", "");\nrequire("./src.js");\n',
     'strict.js': KILLS_ALL
@@ -380,6 +395,29 @@ test('without a confirming command, or with nothing standing, none is run', () =
   assert.equal(summary(none), 'src.js: 19 mutants, 0 did not parse, 19 run, 19 killed, 0 standing (0 of them hung)');
   assert.doesNotMatch(none.stderr, /confirming/);
   assert.equal(b.has('confirm-ran.txt'), false, 'with nothing standing the confirming command is not run');
+});
+
+test('a confirming command is refused before anything runs where sh cannot be started', async () => {
+  const b = box({
+    'suite.js': `require("fs").appendFileSync("runs.log", "run\\n");\n${READS}`,
+    'without-sh.mjs': WITHOUT_SH
+  });
+  const withoutSh = ['--import', pathToFileURL(path.join(b.dir, 'without-sh.mjs')).href];
+  const refused = await ended(b.start(withoutSh, { MUTATE_CONFIRM: 'node suite.js' }));
+  assert.ok(refused.status === 2 && refused.signal === null, JSON.stringify(refused));
+  assert.match(refused.stderr, /MUTATE_CONFIRM is handed to sh, which could not be started \(ENOENT\)/);
+  assert.equal(refused.stdout, '', 'and lists nothing');
+  assert.equal(b.has('runs.log'), false, 'and runs nothing');
+  untouched(b, 'a sweep refused for want of sh');
+
+  // A sweep that only counts, or is given no confirming command, starts no sh.
+  const counted = await ended(b.start(withoutSh, { MUTATE_COUNT: '1', MUTATE_CONFIRM: 'node suite.js' }));
+  assert.equal(counted.status, 0, counted.stderr);
+  assert.equal(counted.stdout, 'src.js: 19 mutants\n');
+  const plain = await ended(b.start(withoutSh));
+  assert.equal(plain.status, 0, plain.stderr);
+  assert.doesNotMatch(plain.stderr, /confirming/);
+  assert.equal(summary(plain), 'src.js: 19 mutants, 0 did not parse, 19 run, 0 killed, 19 standing (0 of them hung)');
 });
 
 test('a run that takes longer than MUTATE_TIMEOUT_MS is reported as hung', () => {
