@@ -120,7 +120,7 @@
   - `MUTATE_LINES=<first>-<last>`: 場所がその行の範囲にある変異だけ。対照はファイル全体で走る。
   - `MUTATE_SHARD=<k>/<n>`: その中の k 番目から n 個おき。n 個のツリーで n 本の掃引が分け合い、それぞれが自分の対照と基準を走らせる。
   - `MUTATE_COUNT=1`: 何回走らせることになるかだけを数える。何も書かず、何も走らせない。
-  - `MUTATE_CONFIRM=<shell line>`: 生き残りだけに走らせる 2 本目のテスト。
+  - `MUTATE_CONFIRM=<shell line>`: 生き残りだけに走らせる 2 本目のテスト。この行は `sh` に渡す。`sh` を起動できないときは、最初の走行の前に断る (exit 2)。
   - `MUTATE_OPTIONAL=1`: optional chaining の規則も加える。
   - `MUTATE_TIMEOUT_MS=<n>`: 1 回の走行の上限を 180 秒から n ミリ秒にする。
 - `sweep.mjs --verify [<tree>]`: 何も書かず、テストも走らせない。`equivalents.md` の各項目が、今のコードにある変異をまだ指しているかを確かめる。

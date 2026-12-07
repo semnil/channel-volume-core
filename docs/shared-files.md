@@ -120,7 +120,7 @@ What holds a suite to more than being green. `equivalents.md` beside these scrip
   - `MUTATE_LINES=<first>-<last>`: the mutants whose site falls inside those lines; the control still runs against the whole file.
   - `MUTATE_SHARD=<k>/<n>`: every nth of those mutants from the kth, so n sweeps in n trees run them between them, each with its own control and baseline.
   - `MUTATE_COUNT=1`: how many runs the sweep would make, writing nothing and running nothing.
-  - `MUTATE_CONFIRM=<shell line>`: a second suite, run on the survivors alone.
+  - `MUTATE_CONFIRM=<shell line>`: a second suite, run on the survivors alone. The line is handed to `sh`; where `sh` cannot be started, the sweep refuses before its first run (exit 2).
   - `MUTATE_OPTIONAL=1`: the optional-chaining rule as well.
   - `MUTATE_TIMEOUT_MS=<n>`: each run given n ms in place of 180 s.
 - `sweep.mjs --verify [<tree>]` writes nothing and runs no suite: it asks whether every entry of `equivalents.md` still names a mutant the code has.
