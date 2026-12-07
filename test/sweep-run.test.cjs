@@ -18,7 +18,13 @@ const KNOBS = ['MUTATE_LINES', 'MUTATE_COUNT', 'MUTATE_CONFIRM', 'MUTATE_OPTIONA
 const TIMEOUT = 20000;
 
 const made = [];
-after(() => { for (const dir of made) fs.rmSync(dir, { recursive: true, force: true }); });
+// On Windows a box can stay held for a few seconds after the sweep that used
+// it has ended: a timeout ends the `sh` a confirming command is given to, and
+// what that `sh` started runs on to its own end with the box as its working
+// directory. The removal is tried again until it has gone, for up to 10.5 s.
+after(() => {
+  for (const dir of made) fs.rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 });
+});
 
 // One site of every rule, and an optional call for the rule asked for by name.
 const RULE_SOURCE = [
@@ -92,6 +98,10 @@ const signalAtClaim = (fromIo) => [
 ].join('\n');
 const WINDOWS_SIGNALS = process.platform === 'win32'
   && 'Windows ends a process a signal is sent to rather than handing the signal to its handler';
+// On Windows a suite that sends itself SIGKILL ends with exit status 1, and
+// the sweep that started it is told of no signal.
+const SIGNAL_ENDS_AS_STATUS = process.platform === 'win32'
+  && 'Windows reports a process a signal ended by an exit status, with no signal';
 
 // A git tree holding a copy of the sweeper, the source and whatever else the
 // case runs, all committed, since the sweep refuses a source that is not.
@@ -250,14 +260,17 @@ test('a suite with no power over the source, or not green before it, gives no ve
   }
 });
 
-test('a suite that cannot be started, or that a signal takes, gives no verdict', () => {
-  const b = box({ 'suite.js': 'process.kill(process.pid, "SIGKILL");\n' });
+test('a suite that cannot be started gives no verdict', () => {
+  const b = box();
   const missing = b.sweep({}, 'cv-no-such-command');
   assert.equal(missing.status, 3, missing.stderr);
   assert.match(missing.stderr, /the control run could not be run \(ENOENT\)/);
   assert.equal(missing.stdout, '');
   untouched(b, 'a command that is not there');
+});
 
+test('a suite that a signal takes gives no verdict', { skip: SIGNAL_ENDS_AS_STATUS }, () => {
+  const b = box({ 'suite.js': 'process.kill(process.pid, "SIGKILL");\n' });
   const taken = b.sweep();
   assert.equal(taken.status, 130, taken.stderr);
   assert.match(taken.stderr, /the control run was stopped by SIGKILL/);
