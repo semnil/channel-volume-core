@@ -47,6 +47,12 @@ function withFixtureDir(prefix, body) {
 const SYMLINK_SKIP = process.platform === 'win32'
   && 'symlinks need a privilege this does not ask for';
 
+// Why a case that reads a workflow with yq does not run here, or false where
+// it runs: it skips where yq is not on PATH, except on GitHub Actions.
+const NO_YQ = process.env.GITHUB_ACTIONS !== 'true'
+  && Boolean(spawnSync('yq', ['--version'], { encoding: 'utf8' }).error)
+  && 'yq is not on PATH';
+
 // What the archive holds, by name and by the digest of its bytes. Reading the
 // bytes is the point: namelist() alone answers for the names only.
 function heldInZip(dir, archive) {
@@ -107,6 +113,7 @@ module.exports = {
   tempDir,
   withFixtureDir,
   SYMLINK_SKIP,
+  NO_YQ,
   heldInZip,
   namesOnWindows
 };

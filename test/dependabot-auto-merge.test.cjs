@@ -9,17 +9,11 @@ const { test } = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { ROOT, shared } = require('./helpers.cjs');
+const { ROOT, shared, NO_YQ } = require('./helpers.cjs');
 
 const OWN = path.join(ROOT, '.github', 'workflows', 'dependabot-auto-merge.yml');
 const SHARED = shared('.github', 'workflows', 'dependabot-auto-merge.yml');
 const SHARED_TEST = shared('.github', 'tests', 'dependabot-auto-merge-test.sh');
-
-// The case that runs the shared test skips where yq is not on PATH, except on
-// GitHub Actions, where it runs.
-const NO_YQ = process.env.GITHUB_ACTIONS !== 'true'
-  && Boolean(spawnSync('yq', ['--version'], { encoding: 'utf8' }).error)
-  && 'yq is not on PATH';
 
 // A workflow with the commit and version of each action it names left out.
 const withoutPins = (text) => text.replace(/^(\s*-?\s*uses:\s+[\w.-]+\/[\w.-]+)@[0-9a-f]{40} # v\d+\.\d+\.\d+$/gm, '$1');

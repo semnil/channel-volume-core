@@ -42,6 +42,10 @@ function fixture(t) {
   write(core, 'shared/tools/run.sh', '#!/bin/sh\necho run\n', 0o755);
   write(core, 'shared/.github/extra.yml', 'extra: true\n');
   git(core, 'add', '-A');
+  // Where git keeps the executable bit in its index alone, as on Windows, the
+  // mode a file was written with does not reach the commit: the bit is set in
+  // the index.
+  git(core, 'update-index', '--chmod=+x', 'shared/tools/run.sh');
   git(core, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-q', '-m', 'one');
   write(extension, 'core.json', JSON.stringify({ core: { groups: ['base'] }, package: 'x-y' }, null, 2) + '\n');
   return { core, extension, commit: git(core, 'rev-parse', 'HEAD') };
@@ -331,6 +335,8 @@ function fetchedFixture(t, { attributes = false } = {}) {
   write(core, 'shared/pack.py', 'print("pack")\n');
   write(core, 'shared/tools/check-shared.sh', fs.readFileSync(path.join(ROOT, 'shared/tools/check-shared.sh')), 0o755);
   git(core, 'add', '-A');
+  // The bit is set in the index too, as in fixture().
+  git(core, 'update-index', '--chmod=+x', 'shared/tools/check-shared.sh');
   git(core, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-q', '-m', 'one');
   write(extension, 'core.json', JSON.stringify({ core: { groups: ['base'] } }));
   assert.equal(run(core, extension).status, 0);
@@ -365,8 +371,11 @@ test('check-shared.sh holds the copies to the locked commit after the core moves
 });
 
 test('check-shared.sh passes a clone whose git turns line endings into CRLF on checkout', (t) => {
-  const { extension, check } = fetchedFixture(t, { attributes: true });
+  const { core, extension, check } = fetchedFixture(t, { attributes: true });
   git(extension, 'init', '-q', '-b', 'main');
+  // The fixture's sync ran before there was a repository. Where git keeps the
+  // executable bit in its index alone, this one sets it there.
+  assert.equal(run(core, extension).status, 0);
   git(extension, 'add', '-A');
   git(extension, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-q', '-m', 'sync');
   const cloned = path.join(path.dirname(extension), 'cloned');
