@@ -33,9 +33,9 @@ test("this repository's auto-merge workflow is the shared one but for the action
 });
 
 test("this repository's auto-merge workflow passes the shared workflow's test", { skip: NO_YQ || helpers.NO_BASH }, () => {
-  const run = spawnSync('bash', [SHARED_TEST], {
+  const run = helpers.started(spawnSync('bash', [SHARED_TEST], {
     encoding: 'utf8', env: { ...process.env, WORKFLOW_FILE: OWN_FROM_SHARED },
-  });
+  }), 'bash dependabot-auto-merge-test.sh');
   assert.equal(run.status, 0, run.stdout + run.stderr);
   const summary = run.stdout.match(/^(\d+) checks, 0 failed$/m);
   assert.ok(summary && Number(summary[1]) > 0, `the test ran its checks: ${run.stdout}`);

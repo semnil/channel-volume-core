@@ -13,7 +13,7 @@ import helpers from './helpers.cjs';
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const SYNC = path.join(ROOT, 'sync.mjs');
 const BIT_HELD = process.platform !== 'win32';
-const { NO_BASH } = helpers;
+const { NO_BASH, started } = helpers;
 
 function git(dir, ...args) {
   return execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8' }).trim();
@@ -342,9 +342,9 @@ function fetchedFixture(t, { attributes = false } = {}) {
   git(core, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-q', '-m', 'one');
   write(extension, 'core.json', JSON.stringify({ core: { groups: ['base'] } }));
   assert.equal(run(core, extension).status, 0);
-  const check = (at = extension) => spawnSync('bash', ['tools/check-shared.sh'], {
+  const check = (at = extension) => started(spawnSync('bash', ['tools/check-shared.sh'], {
     cwd: at, encoding: 'utf8', env: { ...process.env, CORE_SOURCE: core }
-  });
+  }), 'bash tools/check-shared.sh');
   return { core, extension, check };
 }
 

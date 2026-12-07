@@ -625,9 +625,9 @@ test('the store package refuses to leave out what it has to carry', (t) => {
 
   // Resolving every name answers for one that is missing; reading one can still
   // fail. What the package built last is worth is that it stays.
-  const entriesIn = (zip) => spawnSync('python3',
+  const entriesIn = (zip) => started(spawnSync('python3',
     ['-c', 'import zipfile,sys;print(len(zipfile.ZipFile(sys.argv[1]).namelist()))', zip],
-    { encoding: 'utf8' }).stdout.trim();
+    { encoding: 'utf8' }), 'python3, to count the entries').stdout.trim();
   for (const unreadable of ['LICENSE', '_locales/ja/messages.json']) {
     const box = buildMinimal();
     const built = runPack(box, []);
@@ -713,12 +713,12 @@ test('the store package refuses to leave out what it has to carry', (t) => {
     const box = buildMinimal();
     const built = runPack(box, []);
     assert.equal(built.status, 0, built.stderr);
-    const read = spawnSync('python3', ['-c',
+    const read = started(spawnSync('python3', ['-c',
       'import sys, zipfile\n'
       + 'for held in zipfile.ZipFile(sys.argv[1]).infolist():\n'
       + '    print(held.filename, held.date_time, held.create_system,'
       + ' oct(held.external_attr >> 16))',
-      zipName('0.0.0')], { cwd: box, encoding: 'utf8' });
+      zipName('0.0.0')], { cwd: box, encoding: 'utf8' }), 'python3, to read the entries');
     assert.equal(read.status, 0, read.stderr);
     const entries = read.stdout.trim().split(/\r?\n/).filter(Boolean);
     assert.ok(entries.length > 0, 'the package has entries to read');
@@ -735,7 +735,7 @@ test('the store package refuses to leave out what it has to carry', (t) => {
   // out of reach here; the reading itself is flipped instead.
   {
     const box = buildMinimal();
-    const asWindows = spawnSync('python3', ['-B', '-c',
+    const asWindows = started(spawnSync('python3', ['-B', '-c',
       'import sys, importlib.util, zipfile\n'
       + 'spec = importlib.util.spec_from_file_location("packmod", "pack.py")\n'
       + 'mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)\n'
@@ -746,7 +746,7 @@ test('the store package refuses to leave out what it has to carry', (t) => {
       + 'mod.pack()\n'
       + `for held in zipfile.ZipFile(${JSON.stringify(zipName('0.0.0'))}).infolist():\n`
       + '    print("entry", held.filename, held.create_system)'],
-    { cwd: box, encoding: 'utf8' });
+    { cwd: box, encoding: 'utf8' }), 'python3, to pack as Windows');
     assert.equal(asWindows.status, 0, asWindows.stderr);
     const hosts = asWindows.stdout.split(/\r?\n/)
       .map((line) => line.match(/^entry (.+) (\d+)$/)).filter(Boolean);

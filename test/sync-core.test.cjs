@@ -22,7 +22,8 @@ const OURS = { number: 7, isCrossRepository: false };
 const FORKS = { number: 9, isCrossRepository: true };
 // The URL the fake gh pr create prints for the pull request it opens.
 const CREATED = 'https://github.com/semnil/extension/pull/8';
-const GIT = NO_BASH ? '' : spawnSync('bash', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
+const GIT = NO_BASH ? '' : started(
+  spawnSync('bash', ['-c', 'command -v git'], { encoding: 'utf8' }), "bash -c 'command -v git'").stdout.trim();
 
 const git = (dir, ...args) => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8' }).trim();
 function write(dir, file, text, mode) {

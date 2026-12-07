@@ -84,12 +84,12 @@ function started(run, what) {
 // What the archive holds, by name and by the digest of its bytes. Reading the
 // bytes is the point: namelist() alone answers for the names only.
 function heldInZip(dir, archive) {
-  const read = spawnSync('python3', ['-c',
+  const read = started(spawnSync('python3', ['-c',
     'import hashlib, sys, zipfile\n'
     + 'held = zipfile.ZipFile(sys.argv[1])\n'
     + 'for name in held.namelist():\n'
     + '    print(name, hashlib.sha256(held.read(name)).hexdigest())',
-    archive], { cwd: dir, encoding: 'utf8' });
+    archive], { cwd: dir, encoding: 'utf8' }), 'python3, to read the archive');
   assert.equal(read.status, 0, read.stderr);
   return read.stdout.trim().split(/\r?\n/).filter(Boolean)
     .map((line) => line.split(' '));
