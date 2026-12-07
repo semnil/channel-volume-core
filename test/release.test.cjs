@@ -9,7 +9,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { shared, withFixtureDir, NO_BASH } = require('./helpers.cjs');
+const { shared, withFixtureDir, NO_BASH, started } = require('./helpers.cjs');
 
 // What version a tag stands for. Chrome reads the manifest's version as numbers
 // alone, so a prerelease shows its name in version_name and keeps the numbers it
@@ -22,7 +22,7 @@ test('a tag is met by the version the manifest shows for it', { skip: NO_BASH },
     const ask = (manifest, tag) => {
       const at = path.join(box, 'manifest.json');
       fs.writeFileSync(at, JSON.stringify(manifest));
-      return spawnSync('bash', [script, at, tag], { encoding: 'utf8' });
+      return started(spawnSync('bash', [script, at, tag], { encoding: 'utf8' }), 'bash verify-version.sh');
     };
     for (const [shape, manifest, tag, wanted] of [
       ['a release tag against a numeric version',
@@ -72,11 +72,11 @@ test('a tag naming no release is refused before anything is built', { skip: NO_B
     const ask = (refType, ref) => {
       const out = path.join(box, 'out');
       fs.writeFileSync(out, '');
-      const run = spawnSync('bash', [script], {
+      const run = started(spawnSync('bash', [script], {
         encoding: 'utf8',
         env: { ...process.env, GITHUB_REF_TYPE: refType, GITHUB_REF_NAME: ref,
           GITHUB_OUTPUT: out, RUNNER_DEBUG: '' }
-      });
+      }), 'bash check-tag.sh');
       return { run, wrote: fs.readFileSync(out, 'utf8').trim().split('\n').filter(Boolean) };
     };
     let released = 0;
@@ -144,7 +144,8 @@ test('a merged version bump is tagged and released', { skip: NO_BASH }, () => {
         git('commit', '-q', '-m', 'c' + n);
         return git('rev-parse', 'HEAD');
       };
-      const ask = (sha) => spawnSync('bash', [planScript, sha], { cwd: repo, encoding: 'utf8' });
+      const ask = (sha) => started(
+        spawnSync('bash', [planScript, sha], { cwd: repo, encoding: 'utf8' }), 'bash tag-plan.sh');
       run({ commit, ask });
     } finally {
       fs.rmSync(repo, { recursive: true, force: true });
@@ -227,12 +228,12 @@ test('a merged version bump is tagged and released', { skip: NO_BASH }, () => {
       // Puts the stubs at the front of PATH from inside the script, ahead of
       // anything a bash launcher adds to PATH before the script runs.
       fs.writeFileSync(path.join(box, 'step.sh'), 'export PATH="$(cd "$STUB_BIN" && pwd):$PATH"\n' + step);
-      const out = spawnSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', 'step.sh'], {
+      const out = started(spawnSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', 'step.sh'], {
         cwd: box,
         encoding: 'utf8',
         env: { ...process.env, STUB_BIN: bin.replace(/\\/g, '/'), HEAD_SHA: HEAD, RUNNER_DEBUG: '',
           STUB_PLAN: plan, STUB_PLAN_STATUS: String(planStatus), STUB_REMOTE: remote, STUB_RUNS: String(releaseRuns) }
-      });
+      }), 'bash step.sh');
       const calls = fs.readFileSync(log, 'utf8').trim().split('\n').filter(Boolean);
       return { out, calls };
     } finally {

@@ -1,5 +1,6 @@
 // helpers.cjs — What the tests of the shared tools have in common: where the
-// tools are, a directory of its own for each case, and the readers that look
+// tools are, a directory of its own for each case, why a case does not run on a
+// host, whether a command a case runs was started, and the readers that look
 // inside what pack.py writes.
 
 const assert = require('node:assert/strict');
@@ -69,6 +70,15 @@ function askBash() {
   return noBash;
 }
 
+// The result of a start, handed back where the command was started. A command
+// that could not be started comes back with no status and nothing said, which a
+// case that expects a refusal reads as a refusal: it fails here instead, naming
+// the command.
+function started(run, what) {
+  assert.equal(run.error, undefined, `${what} could not be started: ${run.error}`);
+  return run;
+}
+
 // What the archive holds, by name and by the digest of its bytes. Reading the
 // bytes is the point: namelist() alone answers for the names only.
 function heldInZip(dir, archive) {
@@ -131,6 +141,7 @@ module.exports = {
   SYMLINK_SKIP,
   NO_YQ,
   get NO_BASH() { return askBash(); },
+  started,
   heldInZip,
   namesOnWindows
 };

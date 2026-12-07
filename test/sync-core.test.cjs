@@ -8,7 +8,7 @@ const { test } = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync, spawnSync } = require('node:child_process');
-const { shared, tempDir, NO_BASH } = require('./helpers.cjs');
+const { shared, tempDir, NO_BASH, started } = require('./helpers.cjs');
 
 const ROOT = path.join(__dirname, '..');
 const SYNC = path.join(ROOT, 'sync.mjs');
@@ -87,7 +87,7 @@ function fixture(t, { prs = [], autoMerge = 'true', listFails = false } = {}) {
   // it, unless the case says otherwise.
   const run = ({ from = core, on = 'main', bin = [] } = {}) => {
     git(extension, 'switch', '-q', on);
-    return spawnSync('bash', [SCRIPT, from], {
+    return started(spawnSync('bash', [SCRIPT, from], {
       cwd: extension,
       encoding: 'utf8',
       env: {
@@ -101,7 +101,7 @@ function fixture(t, { prs = [], autoMerge = 'true', listFails = false } = {}) {
         SYNC_GIT_NAME: BOT.name,
         SYNC_GIT_EMAIL: BOT.email
       }
-    });
+    }), 'bash sync-core.sh');
   };
   const calls = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '');
   const pushed = (file) => git(origin, 'show', `${BRANCH}:${file}`);

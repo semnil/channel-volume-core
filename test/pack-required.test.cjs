@@ -8,7 +8,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawnSync } = require('node:child_process');
-const { shared, zipName, writeCore, tempDir, heldInZip } = require('./helpers.cjs');
+const { shared, zipName, writeCore, tempDir, heldInZip, started } = require('./helpers.cjs');
 
 const PACK = shared('pack.py');
 
@@ -18,8 +18,9 @@ test('the store package refuses to leave out what it has to carry', (t) => {
   t.after(() => { for (const box of made) fs.rmSync(box, { recursive: true, force: true }); });
   // The release workflow runs pack.py and uploads what it writes without
   // running any of this, so an omission that still exits 0 ships.
-  const runPack = (box, args) => spawnSync('python3', ['-B', 'pack.py', ...args],
-    { cwd: box, encoding: 'utf8' });
+  const runPack = (box, args) => started(
+    spawnSync('python3', ['-B', 'pack.py', ...args], { cwd: box, encoding: 'utf8' }),
+    `python3 -B pack.py ${args.join(' ')}`);
   const buildMinimal = () => {
     const box = tempDir('cv-required-');
     made.push(box);
