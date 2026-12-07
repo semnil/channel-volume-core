@@ -8,10 +8,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import helpers from './helpers.cjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const SYNC = path.join(ROOT, 'sync.mjs');
 const BIT_HELD = process.platform !== 'win32';
+const { NO_BASH } = helpers;
 
 function git(dir, ...args) {
   return execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8' }).trim();
@@ -346,14 +348,14 @@ function fetchedFixture(t, { attributes = false } = {}) {
   return { core, extension, check };
 }
 
-test('check-shared.sh passes copies the locked commit holds', (t) => {
+test('check-shared.sh passes copies the locked commit holds', { skip: NO_BASH }, (t) => {
   const { check } = fetchedFixture(t);
   const result = check();
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /2 shared files are as [0-9a-f]{40} has them/);
 });
 
-test('check-shared.sh fails a copy edited after the sync', (t) => {
+test('check-shared.sh fails a copy edited after the sync', { skip: NO_BASH }, (t) => {
   const { extension, check } = fetchedFixture(t);
   fs.appendFileSync(path.join(extension, 'pack.py'), '# edited\n');
   const result = check();
@@ -361,7 +363,7 @@ test('check-shared.sh fails a copy edited after the sync', (t) => {
   assert.match(result.stderr, /pack\.py: differs from/);
 });
 
-test('check-shared.sh holds the copies to the locked commit after the core moves on', (t) => {
+test('check-shared.sh holds the copies to the locked commit after the core moves on', { skip: NO_BASH }, (t) => {
   const { core, extension, check } = fetchedFixture(t);
   write(core, 'shared/pack.py', 'print("later")\n');
   git(core, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-q', '-am', 'two');
@@ -370,7 +372,7 @@ test('check-shared.sh holds the copies to the locked commit after the core moves
   assert.equal(check().status, 1, 'a later commit\'s copy is not the locked one');
 });
 
-test('check-shared.sh passes a clone whose git turns line endings into CRLF on checkout', (t) => {
+test('check-shared.sh passes a clone whose git turns line endings into CRLF on checkout', { skip: NO_BASH }, (t) => {
   const { core, extension, check } = fetchedFixture(t, { attributes: true });
   git(extension, 'init', '-q', '-b', 'main');
   // The fixture's sync ran before there was a repository. Where git keeps the
@@ -386,7 +388,7 @@ test('check-shared.sh passes a clone whose git turns line endings into CRLF on c
   assert.match(result.stdout, /3 shared files are as [0-9a-f]{40} has them/);
 });
 
-test('check-shared.sh refuses a lock that names no commit', (t) => {
+test('check-shared.sh refuses a lock that names no commit', { skip: NO_BASH }, (t) => {
   const { extension, check } = fetchedFixture(t);
   write(extension, 'core.json', JSON.stringify({ core: { groups: ['base'], commit: 'main' } }));
   const result = check();

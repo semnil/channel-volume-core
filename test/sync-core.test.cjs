@@ -8,7 +8,7 @@ const { test } = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync, spawnSync } = require('node:child_process');
-const { shared, tempDir } = require('./helpers.cjs');
+const { shared, tempDir, NO_BASH } = require('./helpers.cjs');
 
 const ROOT = path.join(__dirname, '..');
 const SYNC = path.join(ROOT, 'sync.mjs');
@@ -22,7 +22,7 @@ const OURS = { number: 7, isCrossRepository: false };
 const FORKS = { number: 9, isCrossRepository: true };
 // The URL the fake gh pr create prints for the pull request it opens.
 const CREATED = 'https://github.com/semnil/extension/pull/8';
-const GIT = spawnSync('bash', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
+const GIT = NO_BASH ? '' : spawnSync('bash', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
 
 const git = (dir, ...args) => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8' }).trim();
 function write(dir, file, text, mode) {
@@ -118,7 +118,7 @@ function fixture(t, { prs = [], autoMerge = 'true', listFails = false } = {}) {
   return { box, core, origin, extension, moveCore, run, calls, pushed, addTheirs };
 }
 
-test('sync-core.sh does nothing where core.json locks the core\'s main', (t) => {
+test('sync-core.sh does nothing where core.json locks the core\'s main', { skip: NO_BASH }, (t) => {
   const { core, origin, run, calls } = fixture(t);
   const result = run();
   assert.equal(result.status, 0, result.stderr);
@@ -137,7 +137,7 @@ function takeByHand({ core, extension }) {
   git(extension, 'push', '-q', 'origin', 'main');
 }
 
-test('sync-core.sh closes its pull request once the default branch locks the core\'s main by another way', (t) => {
+test('sync-core.sh closes its pull request once the default branch locks the core\'s main by another way', { skip: NO_BASH }, (t) => {
   const box = fixture(t, { prs: [FORKS, OURS] });
   const { origin, moveCore, run, calls } = box;
   const head = moveCore('print("two")\n');
@@ -151,7 +151,7 @@ test('sync-core.sh closes its pull request once the default branch locks the cor
   assert.equal(git(origin, 'branch', '--list', BRANCH), '', 'and its branch is deleted');
 });
 
-test('sync-core.sh leaves open a fulfilled pull request someone else added to', (t) => {
+test('sync-core.sh leaves open a fulfilled pull request someone else added to', { skip: NO_BASH }, (t) => {
   const box = fixture(t, { prs: [OURS] });
   const { origin, moveCore, run, calls, addTheirs } = box;
   moveCore('print("two")\n');
@@ -165,7 +165,7 @@ test('sync-core.sh leaves open a fulfilled pull request someone else added to', 
   assert.equal(git(origin, 'rev-parse', BRANCH), theirs, 'their branch stays');
 });
 
-test('sync-core.sh closes a fulfilled pull request whose branch is already gone', (t) => {
+test('sync-core.sh closes a fulfilled pull request whose branch is already gone', { skip: NO_BASH }, (t) => {
   const box = fixture(t, { prs: [OURS] });
   const { moveCore, run, calls } = box;
   moveCore('print("two")\n');
@@ -176,7 +176,7 @@ test('sync-core.sh closes a fulfilled pull request whose branch is already gone'
   assert.match(calls(), /^pr close 7$/m);
 });
 
-test('sync-core.sh leaves a fulfilled pull request open where its branch cannot be deleted', (t) => {
+test('sync-core.sh leaves a fulfilled pull request open where its branch cannot be deleted', { skip: NO_BASH }, (t) => {
   const box = fixture(t, { prs: [OURS] });
   const { origin, moveCore, run, calls } = box;
   moveCore('print("two")\n');
@@ -190,7 +190,7 @@ test('sync-core.sh leaves a fulfilled pull request open where its branch cannot 
   assert.equal(git(origin, 'rev-parse', BRANCH), ours, 'the branch stays');
 });
 
-test('sync-core.sh leaves a fulfilled pull request open where a commit reaches its branch after the run reads it', (t) => {
+test('sync-core.sh leaves a fulfilled pull request open where a commit reaches its branch after the run reads it', { skip: NO_BASH }, (t) => {
   const box = fixture(t, { prs: [OURS] });
   const { box: dir, origin, extension, moveCore, run, calls } = box;
   moveCore('print("two")\n');
@@ -221,7 +221,7 @@ test('sync-core.sh leaves a fulfilled pull request open where a commit reaches i
   assert.equal(git(origin, 'rev-parse', BRANCH), theirs, 'their commit stays at the head');
 });
 
-test('sync-core.sh leaves alone a fork\'s pull request from a branch of the same name', (t) => {
+test('sync-core.sh leaves alone a fork\'s pull request from a branch of the same name', { skip: NO_BASH }, (t) => {
   const box = fixture(t, { prs: [FORKS] });
   const { moveCore, run, calls } = box;
   const head = moveCore('print("two")\n');
@@ -236,7 +236,7 @@ test('sync-core.sh leaves alone a fork\'s pull request from a branch of the same
   assert.doesNotMatch(calls(), /^pr (comment|close) /m, 'nor closes it');
 });
 
-test('sync-core.sh stops where it cannot read the branch of a fulfilled pull request', (t) => {
+test('sync-core.sh stops where it cannot read the branch of a fulfilled pull request', { skip: NO_BASH }, (t) => {
   const box = fixture(t, { prs: [OURS] });
   const { box: dir, origin, moveCore, run, calls } = box;
   moveCore('print("two")\n');
@@ -251,7 +251,7 @@ test('sync-core.sh stops where it cannot read the branch of a fulfilled pull req
   assert.equal(git(origin, 'rev-parse', BRANCH), ours, 'the branch stays');
 });
 
-test('sync-core.sh opens the pull request, and turns auto-merge on where the repository allows it', (t) => {
+test('sync-core.sh opens the pull request, and turns auto-merge on where the repository allows it', { skip: NO_BASH }, (t) => {
   const { core, origin, moveCore, run, calls, pushed } = fixture(t);
   const before = git(origin, 'rev-parse', 'main');
   const locked = git(core, 'rev-parse', 'HEAD');
@@ -270,7 +270,7 @@ test('sync-core.sh opens the pull request, and turns auto-merge on where the rep
   assert.doesNotMatch(log, /^pr edit /m);
 });
 
-test('sync-core.sh updates the open pull request, and leaves auto-merge off where the repository does not allow it', (t) => {
+test('sync-core.sh updates the open pull request, and leaves auto-merge off where the repository does not allow it', { skip: NO_BASH }, (t) => {
   const { moveCore, run, calls, pushed } = fixture(t, { prs: [OURS], autoMerge: 'false' });
   const head = moveCore('print("two")\n');
   const result = run();
@@ -282,7 +282,7 @@ test('sync-core.sh updates the open pull request, and leaves auto-merge off wher
   assert.doesNotMatch(log, /^pr merge /m);
 });
 
-test('sync-core.sh updates the open pull request and turns auto-merge on for it by its number', (t) => {
+test('sync-core.sh updates the open pull request and turns auto-merge on for it by its number', { skip: NO_BASH }, (t) => {
   const { moveCore, run, calls } = fixture(t, { prs: [OURS] });
   moveCore('print("two")\n');
   const result = run();
@@ -291,7 +291,7 @@ test('sync-core.sh updates the open pull request and turns auto-merge on for it 
   assert.match(calls(), /^pr merge 7 --auto --merge$/m);
 });
 
-test('sync-core.sh stops before it pushes where the auto-merge setting cannot be read', (t) => {
+test('sync-core.sh stops before it pushes where the auto-merge setting cannot be read', { skip: NO_BASH }, (t) => {
   const { origin, moveCore, run, calls } = fixture(t, { autoMerge: '' });
   moveCore('print("two")\n');
   const refused = run();
@@ -301,7 +301,7 @@ test('sync-core.sh stops before it pushes where the auto-merge setting cannot be
   assert.doesNotMatch(calls(), /^pr /m);
 });
 
-test('sync-core.sh stops where the open pull requests cannot be listed', (t) => {
+test('sync-core.sh stops where the open pull requests cannot be listed', { skip: NO_BASH }, (t) => {
   const { moveCore, run, calls } = fixture(t, { listFails: true });
   moveCore('print("two")\n');
   const refused = run();
@@ -309,7 +309,7 @@ test('sync-core.sh stops where the open pull requests cannot be listed', (t) => 
   assert.doesNotMatch(calls(), /^pr (create|edit|merge) /m, 'no pull request is opened, edited or merged');
 });
 
-test('sync-core.sh writes its own branch anew, and leaves one someone else added to', (t) => {
+test('sync-core.sh writes its own branch anew, and leaves one someone else added to', { skip: NO_BASH }, (t) => {
   const { origin, moveCore, run, pushed, addTheirs } = fixture(t);
   moveCore('print("two")\n');
   assert.equal(run().status, 0);
@@ -327,7 +327,7 @@ test('sync-core.sh writes its own branch anew, and leaves one someone else added
   assert.equal(git(origin, 'rev-parse', BRANCH), theirs, 'their commit stays at the head');
 });
 
-test('sync-core.sh leaves a commit of the App\'s that someone else amended', (t) => {
+test('sync-core.sh leaves a commit of the App\'s that someone else amended', { skip: NO_BASH }, (t) => {
   const { origin, extension, moveCore, run } = fixture(t);
   moveCore('print("two")\n');
   assert.equal(run().status, 0);
@@ -345,7 +345,7 @@ test('sync-core.sh leaves a commit of the App\'s that someone else amended', (t)
   assert.equal(git(origin, 'rev-parse', BRANCH), amended);
 });
 
-test('sync-core.sh does not push over a commit that reaches the branch while it runs', (t) => {
+test('sync-core.sh does not push over a commit that reaches the branch while it runs', { skip: NO_BASH }, (t) => {
   const { box, core, origin, moveCore, run, addTheirs } = fixture(t);
   moveCore('print("two")\n');
   assert.equal(run().status, 0);
@@ -367,7 +367,7 @@ test('sync-core.sh does not push over a commit that reaches the branch while it 
   assert.equal(git(origin, 'rev-parse', BRANCH), theirs, 'their commit stays at the head');
 });
 
-test('sync-core.sh stops where it cannot read the branch', (t) => {
+test('sync-core.sh stops where it cannot read the branch', { skip: NO_BASH }, (t) => {
   const { box, origin, moveCore, run, calls, addTheirs } = fixture(t);
   moveCore('print("two")\n');
   assert.equal(run().status, 0);
@@ -382,7 +382,7 @@ test('sync-core.sh stops where it cannot read the branch', (t) => {
   assert.doesNotMatch(calls().slice(before.length), /^pr /m);
 });
 
-test('sync-core.sh runs from the default branch only', (t) => {
+test('sync-core.sh runs from the default branch only', { skip: NO_BASH }, (t) => {
   const { origin, extension, moveCore, run } = fixture(t);
   git(extension, 'switch', '-q', '-c', 'feature');
   write(extension, 'feature.txt', 'not done yet\n');
@@ -395,7 +395,7 @@ test('sync-core.sh runs from the default branch only', (t) => {
   assert.equal(git(origin, 'branch', '--list', BRANCH), '', 'nothing is pushed');
 });
 
-test('sync-core.sh works from a core cloned the way the workflow clones it', (t) => {
+test('sync-core.sh works from a core cloned the way the workflow clones it', { skip: NO_BASH }, (t) => {
   const { box, core, moveCore, run, pushed } = fixture(t);
   const head = moveCore('print("two")\n');
   const workflow = fs.readFileSync(WORKFLOW, 'utf8');

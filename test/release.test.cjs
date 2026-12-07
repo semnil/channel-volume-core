@@ -9,12 +9,12 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { shared, withFixtureDir } = require('./helpers.cjs');
+const { shared, withFixtureDir, NO_BASH } = require('./helpers.cjs');
 
 // What version a tag stands for. Chrome reads the manifest's version as numbers
 // alone, so a prerelease shows its name in version_name and keeps the numbers it
 // is built on in version. The release runs this script, so this runs it too.
-test('a tag is met by the version the manifest shows for it', () => {
+test('a tag is met by the version the manifest shows for it', { skip: NO_BASH }, () => {
   const script = shared('tools', 'verify-version.sh');
   assert.ok(fs.existsSync(script), 'the release script is in the tree');
 
@@ -64,7 +64,7 @@ test('a tag is met by the version the manifest shows for it', () => {
 // A run on a tag is an intent to release. A tag naming no release this workflow
 // makes used to pass through as a run that packed, uploaded and released
 // nothing — a green tick against a tag with no release behind it.
-test('a tag naming no release is refused before anything is built', () => {
+test('a tag naming no release is refused before anything is built', { skip: NO_BASH }, () => {
   const script = shared('tools', 'check-tag.sh');
   assert.ok(fs.existsSync(script), 'the tag script is in the tree');
 
@@ -116,7 +116,7 @@ test('a tag naming no release is refused before anything is built', () => {
 // A merged version bump is a release. tag-release.yaml runs when CI passes on
 // main, asks tools/tag-plan.sh whether the commit moved the version, tags it and
 // starts release.yaml on the tag.
-test('a merged version bump is tagged and released', () => {
+test('a merged version bump is tagged and released', { skip: NO_BASH }, () => {
   const check = (ok, message) => assert.ok(ok, message);
   const tagRelease = fs.readFileSync(shared('.github', 'workflows', 'tag-release.yaml'), 'utf8');
   const planScript = shared('tools', 'tag-plan.sh');
