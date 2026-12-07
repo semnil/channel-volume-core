@@ -102,6 +102,12 @@ const WINDOWS_SIGNALS = process.platform === 'win32'
 // the sweep that started it is told of no signal.
 const SIGNAL_ENDS_AS_STATUS = process.platform === 'win32'
   && 'Windows reports a process a signal ended by an exit status, with no signal';
+// Why a case whose sweep runs a confirming command does not run here, or false
+// where it runs: the sweep hands that command to `sh`, and the case skips where
+// `sh` is not on PATH, except on GitHub Actions.
+const NO_SH = process.env.GITHUB_ACTIONS !== 'true'
+  && Boolean(spawnSync('sh', ['-c', 'exit 0']).error)
+  && 'sh is not on PATH';
 
 // A git tree holding a copy of the sweeper, the source and whatever else the
 // case runs, all committed, since the sweep refuses a source that is not.
@@ -332,15 +338,13 @@ test('the marker is taken away only where it is still the one the sweep made', (
   assert.equal(gone.locked(), false);
 });
 
-test('a confirming command judges the survivors again, where it can', () => {
+test('a confirming command judges the survivors again, where it can', { skip: NO_SH }, () => {
   const dropped = RULE_MUTANTS.filter((line) => line.includes('a guard body is dropped'));
   const rest = RULE_MUTANTS.filter((line) => !dropped.includes(line));
   const b = box({
     'confirm.js': onDroppedBody('process.exit(1);'),
-    'ran.js': 'require("fs").writeFileSync("confirm-ran.txt", "");\nrequire("./src.js");\n',
     'idle.js': 'process.exit(0);\n',
-    'red.js': `${READS}process.exit(1);\n`,
-    'strict.js': KILLS_ALL
+    'red.js': `${READS}process.exit(1);\n`
   });
 
   // It kills what it kills, and the rest stand.
@@ -362,8 +366,13 @@ test('a confirming command judges the survivors again, where it can', () => {
     assert.deepEqual(listed(run, 'SURVIVED'), RULE_MUTANTS, `${command} kills nothing`);
     untouched(b, command);
   }
+});
 
-  // Without one, or with nothing standing, none is run.
+test('without a confirming command, or with nothing standing, none is run', () => {
+  const b = box({
+    'ran.js': 'require("fs").writeFileSync("confirm-ran.txt", "");\nrequire("./src.js");\n',
+    'strict.js': KILLS_ALL
+  });
   const plain = b.sweep();
   assert.doesNotMatch(plain.stderr, /confirming/);
   const none = b.sweep({ MUTATE_CONFIRM: 'node ran.js' }, 'node', 'strict.js');
@@ -373,18 +382,23 @@ test('a confirming command judges the survivors again, where it can', () => {
   assert.equal(b.has('confirm-ran.txt'), false, 'with nothing standing the confirming command is not run');
 });
 
-test('a run that takes longer than MUTATE_TIMEOUT_MS is reported as hung, and confirmed like a survivor', () => {
+test('a run that takes longer than MUTATE_TIMEOUT_MS is reported as hung', () => {
+  const dropped = RULE_MUTANTS.filter((line) => line.includes('a guard body is dropped'));
+  const b = box({ 'suite.js': onDroppedBody(WAITS) });
+  const hung = b.sweep({ MUTATE_TIMEOUT_MS: '1500' });
+  assert.equal(hung.status, 0, hung.stderr);
+  assert.deepEqual(listed(hung, 'HUNG'), dropped);
+  assert.equal(summary(hung), 'src.js: 19 mutants, 0 did not parse, 19 run, 0 killed, 19 standing (2 of them hung)');
+  untouched(b, 'a sweep with hung runs');
+});
+
+test('a hung run is confirmed like a survivor', { skip: NO_SH }, () => {
   const dropped = RULE_MUTANTS.filter((line) => line.includes('a guard body is dropped'));
   const b = box({
     'suite.js': onDroppedBody(WAITS),
     'kills.js': onDroppedBody('process.exit(1);'),
     'hangs.js': onDroppedBody(WAITS)
   });
-  const hung = b.sweep({ MUTATE_TIMEOUT_MS: '1500' });
-  assert.equal(hung.status, 0, hung.stderr);
-  assert.deepEqual(listed(hung, 'HUNG'), dropped);
-  assert.equal(summary(hung), 'src.js: 19 mutants, 0 did not parse, 19 run, 0 killed, 19 standing (2 of them hung)');
-  untouched(b, 'a sweep with hung runs');
 
   // A confirming command that kills a hung mutant takes it off the hung count.
   const killed = b.sweep({ MUTATE_TIMEOUT_MS: '1500', MUTATE_CONFIRM: 'node kills.js' });
