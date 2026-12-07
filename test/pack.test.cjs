@@ -688,7 +688,9 @@ test('a core.json naming no package the zip can be called by is refused', () => 
       writeCore(box, config);
       const refused = runPack(box, []);
       assert.equal(refused.status, 1, `pack.py refuses ${what} — ${refused.stderr}`);
-      assert.ok(refused.stderr.includes(`core.json names no package to call the zip by: ${named}\n`),
+      // The repr ends its line, which python3 ends with CRLF on Windows.
+      assert.ok(refused.stderr.split(/\r?\n/)
+        .some((line) => line.endsWith(`core.json names no package to call the zip by: ${named}`)),
         `pack.py names what is wrong with ${what} — ${refused.stderr}`);
       assert.doesNotMatch(refused.stderr, /Traceback \(most recent call last\)/,
         `pack.py says what is wrong with ${what}, instead of raising`);
