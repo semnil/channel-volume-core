@@ -96,16 +96,16 @@ const signalAtClaim = (fromIo) => [
   'syncBuiltinESMExports();',
   ''
 ].join('\n');
-// Loaded ahead of the sweep: `sh` cannot be started, as where it is not on
-// PATH. Every other command is started as it would be.
-const WITHOUT_SH = [
+// Loaded ahead of the sweep: `sh` cannot be started, and the start comes back
+// with the error given, as it does with ENOENT where `sh` is not on PATH. Every
+// other command is started as it would be.
+const withoutSh = (error) => [
   "import childProcess from 'node:child_process';",
   "import { syncBuiltinESMExports } from 'node:module';",
   'const spawnSync = childProcess.spawnSync;',
   'childProcess.spawnSync = function (command, ...rest) {',
   "  if (command !== 'sh') return spawnSync.call(this, command, ...rest);",
-  "  const error = Object.assign(new Error('spawnSync sh ENOENT'), { code: 'ENOENT' });",
-  '  return { error, status: null, signal: null, output: null, pid: 0, stdout: null, stderr: null };',
+  `  return { error: ${error}, status: null, signal: null, output: null, pid: 0, stdout: null, stderr: null };`,
   '};',
   'syncBuiltinESMExports();',
   ''
@@ -400,21 +400,25 @@ test('without a confirming command, or with nothing standing, none is run', { sk
 test('a confirming command is refused before anything runs where sh cannot be started', async () => {
   const b = box({
     'suite.js': `require("fs").appendFileSync("runs.log", "run\\n");\n${READS}`,
-    'without-sh.mjs': WITHOUT_SH
+    'not-there.mjs': withoutSh("Object.assign(new Error('spawnSync sh ENOENT'), { code: 'ENOENT' })"),
+    'uncoded.mjs': withoutSh("new Error('sh went away')")
   });
-  const withoutSh = ['--import', pathToFileURL(path.join(b.dir, 'without-sh.mjs')).href];
-  const refused = await ended(b.start(withoutSh, { MUTATE_CONFIRM: 'node suite.js' }));
-  assert.ok(refused.status === 2 && refused.signal === null, JSON.stringify(refused));
-  assert.match(refused.stderr, /MUTATE_CONFIRM is handed to sh, which could not be started \(ENOENT\)/);
-  assert.equal(refused.stdout, '', 'and lists nothing');
-  assert.equal(b.has('runs.log'), false, 'and runs nothing');
-  untouched(b, 'a sweep refused for want of sh');
+  const ahead = (name) => ['--import', pathToFileURL(path.join(b.dir, name)).href];
+  // The error is named by its code, and by its message where it has none.
+  for (const [name, error] of [['not-there.mjs', 'ENOENT'], ['uncoded.mjs', 'sh went away']]) {
+    const refused = await ended(b.start(ahead(name), { MUTATE_CONFIRM: 'node suite.js' }));
+    assert.ok(refused.status === 2 && refused.signal === null, JSON.stringify(refused));
+    assert.ok(refused.stderr.includes(`MUTATE_CONFIRM is handed to sh, which could not be started (${error})\n`), refused.stderr);
+    assert.equal(refused.stdout, '', 'and lists nothing');
+    assert.equal(b.has('runs.log'), false, 'and runs nothing');
+    untouched(b, `a sweep refused for want of sh (${error})`);
+  }
 
   // A sweep that only counts, or is given no confirming command, starts no sh.
-  const counted = await ended(b.start(withoutSh, { MUTATE_COUNT: '1', MUTATE_CONFIRM: 'node suite.js' }));
+  const counted = await ended(b.start(ahead('not-there.mjs'), { MUTATE_COUNT: '1', MUTATE_CONFIRM: 'node suite.js' }));
   assert.equal(counted.status, 0, counted.stderr);
   assert.equal(counted.stdout, 'src.js: 19 mutants\n');
-  const plain = await ended(b.start(withoutSh));
+  const plain = await ended(b.start(ahead('not-there.mjs')));
   assert.equal(plain.status, 0, plain.stderr);
   assert.doesNotMatch(plain.stderr, /confirming/);
   assert.equal(summary(plain), 'src.js: 19 mutants, 0 did not parse, 19 run, 0 killed, 19 standing (0 of them hung)');
