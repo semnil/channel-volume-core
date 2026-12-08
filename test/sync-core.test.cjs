@@ -25,6 +25,14 @@ const CREATED = 'https://github.com/semnil/extension/pull/8';
 const GIT = NO_BASH ? '' : started(
   spawnSync('bash', ['-c', 'command -v git'], { encoding: 'utf8' }), "bash -c 'command -v git'").stdout.trim();
 
+// Run by bash ahead of the script: it is handed a count, that many directories
+// of stubs and the script with its arguments. Each directory goes to the front
+// of PATH, the last one first, from inside bash, which is ahead of anything a
+// bash launcher adds to PATH before the script runs: the bash.exe under bin\ of
+// Git for Windows puts the git that came with it there.
+const STUBS_FIRST = 'for ((n = $1; n > 0; n--)); do shift; PATH="$(cd "$1" && pwd):$PATH"; done; '
+  + 'shift; export PATH; exec bash "$@"';
+
 const git = (dir, ...args) => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8' }).trim();
 function write(dir, file, text, mode) {
   const full = path.join(dir, file);
@@ -88,12 +96,12 @@ function fixture(t, { prs = [], autoMerge = 'true', listFails = false } = {}) {
   // it, unless the case says otherwise.
   const run = ({ from = core, on = 'main', bin = [] } = {}) => {
     git(extension, 'switch', '-q', on);
-    return started(spawnSync('bash', [SCRIPT, from], {
+    const stubs = [path.join(box, 'bin'), ...[...bin].reverse()];
+    return started(spawnSync('bash', ['-c', STUBS_FIRST, 'bash', String(stubs.length), ...stubs, SCRIPT, from], {
       cwd: extension,
       encoding: 'utf8',
       env: {
         ...process.env,
-        PATH: [...bin, path.join(box, 'bin'), process.env.PATH].join(path.delimiter),
         GH_LOG: log,
         GH_PRS: JSON.stringify(prs),
         GH_CREATED: CREATED,
