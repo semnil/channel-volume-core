@@ -44,7 +44,7 @@ const draw = (dir, cwd) => started(
 // and the pixels the largest one has inside the tallest bar and in its
 // background below the bars.
 function readIcons(dir) {
-  const read = spawnSync('python3', ['-B', '-c', [
+  const read = started(spawnSync('python3', ['-B', '-c', [
     'import json, sys',
     'from PIL import Image',
     'for name in sys.argv[1:]:',
@@ -53,7 +53,8 @@ function readIcons(dir) {
     '    opaque = sorted(([n, list(c[:3])] for n, c in img.getcolors(w * h) if c[3] == 255), reverse=True)',
     '    pixels = [list(img.getpixel(xy)) for xy in ((92, 95), (110, 110))] if w == 128 else []',
     '    print(json.dumps({"name": name, "size": [w, h], "opaque": opaque, "pixels": pixels}))'
-  ].join('\n'), ...DRAWN], { cwd: path.join(dir, 'icons'), encoding: 'utf8' });
+  ].join('\n'), ...DRAWN], { cwd: path.join(dir, 'icons'), encoding: 'utf8' }),
+  'python3, to read the icons');
   assert.equal(read.status, 0, read.stderr);
   return Object.fromEntries(read.stdout.trim().split(/\r?\n/)
     .map((line) => JSON.parse(line)).map((icon) => [icon.name, icon]));

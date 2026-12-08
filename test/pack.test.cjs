@@ -421,7 +421,9 @@ test('a misspelled reference is named as one where realpath folds case', () => {
   withFixtureDir('cv-folded-', (fixture) => {
     fs.copyFileSync(PACK, path.join(fixture, 'pack.py'));
     fs.writeFileSync(path.join(fixture, 'content.js'), '');
-    const run = spawnSync('python3', ['-B', '-c', foldingProbe], { cwd: fixture, encoding: 'utf8' });
+    const run = started(
+      spawnSync('python3', ['-B', '-c', foldingProbe], { cwd: fixture, encoding: 'utf8' }),
+      'python3, for the folding probe');
     assert.equal(run.status, 0, `the folding probe runs — ${(run.stderr || '').trim()}`);
     assert.deepEqual(run.stdout.trim().split(/\r?\n/), [
       'content.js packed',
