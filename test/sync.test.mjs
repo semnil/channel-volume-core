@@ -69,7 +69,7 @@ test('sync copies the groups the extension names and locks the commit', (t) => {
     assert.equal(fs.statSync(path.join(extension, 'pack.py')).mode & 0o111, 0);
   }
   const config = JSON.parse(fs.readFileSync(path.join(extension, 'core.json'), 'utf8'));
-  assert.deepEqual(config, { core: { groups: ['base'], commit }, package: 'x-y' });
+  assert.deepEqual(config, { core: { groups: ['base'], commit, given: ['base'] }, package: 'x-y' });
 });
 
 test('sync copies what the commit holds, not what the working tree holds', (t) => {
@@ -177,6 +177,11 @@ test('sync refuses, and writes nothing, where a file the last commit shared is s
     ['renamed', (core) => recommit(core, { base: ['pack.py', 'tools/go.sh'], extra: ['.github/extra.yml'] },
       { 'tools/go.sh': '#!/bin/sh\necho run\n' }, ['tools/run.sh']), 'tools/run.sh'],
     ['in a group no longer taken', (core, extension) => {
+      const config = JSON.parse(fs.readFileSync(path.join(extension, 'core.json'), 'utf8'));
+      config.core.groups = ['base'];
+      write(extension, 'core.json', JSON.stringify(config));
+    }, '.github/extra.yml'],
+    ['in a group no longer taken, under a lock that records no groups given', (core, extension) => {
       write(extension, 'core.json', JSON.stringify({ core: { groups: ['base'], commit: lockOf(extension) } }));
     }, '.github/extra.yml']
   ]) {
@@ -201,6 +206,50 @@ test('sync refuses, and writes nothing, where a file the last commit shared is s
 function lockOf(extension) {
   return JSON.parse(fs.readFileSync(path.join(extension, 'core.json'), 'utf8')).core.commit;
 }
+
+test('a file of a group the lock does not record as given is the extension\'s own, even held byte for byte', (t) => {
+  const { core, extension } = fixture(t);
+  assert.equal(run(core, extension).status, 0);
+  write(extension, '.github/extra.yml', 'extra: true\n');
+  const later = recommit(core, { base: ['pack.py', 'tools/run.sh'], extra: ['.github/extra.yml'] },
+    { 'pack.py': 'print("later")\n' });
+  const result = run(core, extension);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(fs.readFileSync(path.join(extension, '.github/extra.yml'), 'utf8'), 'extra: true\n');
+  assert.equal(fs.readFileSync(path.join(extension, 'pack.py'), 'utf8'), 'print("later")\n');
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(extension, 'core.json'), 'utf8')).core,
+    { groups: ['base'], commit: later, given: ['base'] });
+});
+
+test('a lock that records no groups given has every group of its commit read in their place', (t) => {
+  const { core, extension, commit } = fixture(t);
+  write(extension, 'core.json', JSON.stringify({ core: { groups: ['base'], commit } }));
+  write(extension, '.github/extra.yml', 'extra: true\n');
+  recommit(core, { base: ['pack.py', 'tools/run.sh'], extra: ['.github/extra.yml'] }, { 'pack.py': 'print("later")\n' });
+  const result = run(core, extension);
+  assert.equal(result.status, 1, result.stderr);
+  assert.ok(result.stderr.includes(`what ${commit} shared, and it is still here:\n  .github/extra.yml\n`), result.stderr);
+  assert.equal(lockOf(extension), commit, 'the lock does not move');
+});
+
+test('sync refuses, and writes nothing, where the lock records the groups given as no list or names one its commit lacks', (t) => {
+  const { core, extension, commit } = fixture(t);
+  for (const [given, message] of [
+    ['base', /core\.json's core\.given is not a list of groups: "base"/],
+    [null, /core\.json's core\.given is not a list of groups: null/],
+    [{ base: true }, /core\.json's core\.given is not a list of groups: \{"base":true\}/],
+    [['base', 1], /core\.json's core\.given is not a list of groups: \["base",1\]/],
+    [['gone'], new RegExp(`no group named gone at ${commit}`)]
+  ]) {
+    const text = JSON.stringify({ core: { groups: ['base'], commit, given } });
+    write(extension, 'core.json', text);
+    const result = run(core, extension);
+    assert.equal(result.status, 1, JSON.stringify(given));
+    assert.match(result.stderr, message);
+    assert.equal(result.stdout, '', `${JSON.stringify(given)}: nothing is written`);
+    assert.equal(fs.readFileSync(path.join(extension, 'core.json'), 'utf8'), text);
+  }
+});
 
 test('a copy that differs from the commit that shared it is the extension\'s own and is left alone', (t) => {
   const { core, extension } = fixture(t);

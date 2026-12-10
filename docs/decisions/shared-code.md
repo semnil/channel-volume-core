@@ -26,6 +26,12 @@ Closed decisions made when the code the extensions had in common was brought int
 - **Rejected**: closing the pull request and leaving the branch ([#12](https://github.com/semnil/channel-volume-core/pull/12), closed unmerged). Between reading the branch and closing the pull request there is a gap; a push that lands in it would have its pull request closed, and closing a pull request takes no condition on the commit at its head. Closing, then reading again and reopening where the branch had moved, was rejected with it.
 - **Reason**: the repositories delete a head branch on merge, but only for a pull request that merged; one closed unmerged keeps its branch unless the run removes it.
 
+## A sync looks for a file left behind among the groups the lock gave
+
+- **Decision** (2026-12-10, the operator): `sync.mjs` records the groups it gave in the extension's `core.json` as `core.given`, beside the commit it locks. The next sync takes a file for one left behind only among the files of those groups at the locked commit. A lock written without `core.given` has every group of its commit read in its place, as before.
+- **Reason**: a sync that read every group of the locked commit refused an extension that holds, as a file of its own, a file byte for byte the same as one of a group it does not take; that extension's daily sync failed on every run from 2026-12-05 to 2026-12-10. `core.json` named the groups the extension takes now and not the ones the locked commit gave, so every group was read to find a file of a group no longer taken.
+- **Rejected**: leaving it to the extension to keep its own file different from the shared one, which that extension did to get its sync going again and which leaves the next such file to fail the same way. Reading the groups given from the `core.json` the extension's `HEAD` holds, which misses a group taken off `core.groups` in a commit made before the sync.
+
 ## Dependabot runs here alone
 
 - **Decision** (2026-10-31): the versions of the Actions the shared workflows use are raised here. This repository's `dependabot.yml` covers its own workflows and `shared/.github/workflows`; the extensions carry no `dependabot.yml`, and a raised version reaches them as any other shared change does. The auto-merge workflow stays in the extensions that take it, since it reports the required check `auto-merge`.
