@@ -8,7 +8,7 @@ The files the channel-volume extensions share. Each extension carries a copy of 
 |------|------|
 | `shared/` | The shared files, each at the path it has inside an extension. `shared/core/` holds the code the extensions run (classic scripts: `common.js` loaded ahead of each extension's own `utils.js`, `loudness.js` ahead of the script that measures, in whichever world that runs) |
 | `groups.json` | Sorts every file under `shared/` into exactly one group (`base`, `measure`, `release`, `auto-merge`, `public`); `test/sync.test.mjs` holds the two lists to each other |
-| `sync.mjs` | `node sync.mjs <core> <extension>` writes the files of the extension's groups as `<core>`'s `HEAD` commit holds them (executable bit included) and locks that commit in the extension's `core.json`, with the groups it gave as `core.given`; it refuses where the extension still holds, as the commit locked before had it, a file of the groups that lock gave and the new commit no longer gives. `--check <core> <extension>` compares the extension with the commit it locks and exits 1 naming each file that differs, is missing or changed its executable bit. Both read from the commit, never from `<core>`'s working tree |
+| `sync.mjs` | `node sync.mjs <core> <extension>` writes the files of the extension's groups as `<core>`'s `HEAD` commit holds them (executable bit included) and locks that commit in the extension's `core.json`, with that commit and the groups it gave as `core.given`; it refuses where the extension still holds, as the commit locked before had it, a file of the groups that lock gave and the new commit no longer gives. `--check <core> <extension>` compares the extension with the commit it locks and exits 1 naming each file that differs, is missing or changed its executable bit. Both read from the commit, never from `<core>`'s working tree |
 | `shared/tools/check-shared.sh` | Run by each extension's CI test job: fetches the locked commit from `https://github.com/semnil/channel-volume-core` (or `CORE_SOURCE`) and runs that commit's `sync.mjs --check` |
 | `shared/.github/workflows/sync-core.yaml`, `sync-core.sh` | The workflow runs in each extension once a day and by hand, clones this repository and runs its `sync-core.sh` in the extension's default branch: where this repository's `main` has moved past the commit the extension locks, it opens or updates the pull request from `sync/channel-volume-core` that takes it, with a GitHub App's token; where the extension already locks `main`, it closes that pull request if one is still open and the App made its last commit (README.md, "Changing a shared file"). The script is not shared: the run that writes the extension's files does not run from them |
 | `test/` | The tests of every shared file and of `sync.mjs` (node:test) |
@@ -24,7 +24,7 @@ An extension's `core.json`:
 
 - `core.groups`: the groups it takes
 - `core.commit`: written by `sync.mjs`
-- `core.given`: written by `sync.mjs`, the groups it gave at `core.commit`; a lock without it has every group of its commit read in its place
+- `core.given`: written by `sync.mjs`, the commit it locked and the groups it gave there; where it is missing or names another commit than `core.commit`, every group of the locked commit is read in its place
 - `package`: the name `pack.py` gives the zip before the version (lowercase letters, digits and hyphens)
 - `icon`: `background` and `accent` as `[r, g, b]` and `letter` as one character, for `gen_icons.py`
 

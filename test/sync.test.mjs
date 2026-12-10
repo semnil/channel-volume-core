@@ -69,7 +69,7 @@ test('sync copies the groups the extension names and locks the commit', (t) => {
     assert.equal(fs.statSync(path.join(extension, 'pack.py')).mode & 0o111, 0);
   }
   const config = JSON.parse(fs.readFileSync(path.join(extension, 'core.json'), 'utf8'));
-  assert.deepEqual(config, { core: { groups: ['base'], commit, given: ['base'] }, package: 'x-y' });
+  assert.deepEqual(config, { core: { groups: ['base'], commit, given: { commit, groups: ['base'] } }, package: 'x-y' });
 });
 
 test('sync copies what the commit holds, not what the working tree holds', (t) => {
@@ -218,7 +218,7 @@ test('a file of a group the lock does not record as given is the extension\'s ow
   assert.equal(fs.readFileSync(path.join(extension, '.github/extra.yml'), 'utf8'), 'extra: true\n');
   assert.equal(fs.readFileSync(path.join(extension, 'pack.py'), 'utf8'), 'print("later")\n');
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(extension, 'core.json'), 'utf8')).core,
-    { groups: ['base'], commit: later, given: ['base'] });
+    { groups: ['base'], commit: later, given: { commit: later, groups: ['base'] } });
 });
 
 test('a lock that records no groups given has every group of its commit read in their place', (t) => {
@@ -232,14 +232,18 @@ test('a lock that records no groups given has every group of its commit read in 
   assert.equal(lockOf(extension), commit, 'the lock does not move');
 });
 
-test('sync refuses, and writes nothing, where the lock records the groups given as no list or names one its commit lacks', (t) => {
+test('sync refuses, and writes nothing, where the record of the groups given is malformed or names one its commit lacks', (t) => {
   const { core, extension, commit } = fixture(t);
+  const not = (given) => new RegExp(`core\\.json's core\\.given is not a commit and its groups: ${
+    JSON.stringify(given).replace(/[[\]{}]/g, '\\$&')}`);
   for (const [given, message] of [
-    ['base', /core\.json's core\.given is not a list of groups: "base"/],
-    [null, /core\.json's core\.given is not a list of groups: null/],
-    [{ base: true }, /core\.json's core\.given is not a list of groups: \{"base":true\}/],
-    [['base', 1], /core\.json's core\.given is not a list of groups: \["base",1\]/],
-    [['gone'], new RegExp(`no group named gone at ${commit}`)]
+    ['base', not('base')],
+    [null, not(null)],
+    [['base'], not(['base'])],
+    [{ groups: ['base'] }, not({ groups: ['base'] })],
+    [{ commit, groups: 'base' }, not({ commit, groups: 'base' })],
+    [{ commit, groups: ['base', 1] }, not({ commit, groups: ['base', 1] })],
+    [{ commit, groups: ['gone'] }, new RegExp(`no group named gone at ${commit}`)]
   ]) {
     const text = JSON.stringify({ core: { groups: ['base'], commit, given } });
     write(extension, 'core.json', text);
@@ -248,6 +252,47 @@ test('sync refuses, and writes nothing, where the lock records the groups given 
     assert.match(result.stderr, message);
     assert.equal(result.stdout, '', `${JSON.stringify(given)}: nothing is written`);
     assert.equal(fs.readFileSync(path.join(extension, 'core.json'), 'utf8'), text);
+  }
+});
+
+// A sync from before core.given was written moves core.commit and leaves
+// core.given as an earlier sync wrote it: here the core.json and the copies
+// such a sync leaves are written by hand.
+function syncedWithoutGiven(core, extension, commit, groups, files) {
+  const config = JSON.parse(fs.readFileSync(path.join(extension, 'core.json'), 'utf8'));
+  for (const file of files) write(extension, file, git(core, 'show', `${commit}:shared/${file}`) + '\n');
+  write(extension, 'core.json', JSON.stringify({ ...config, core: { ...config.core, groups, commit } }));
+}
+
+test('a record of the groups given that names another commit than the lock is not read', (t) => {
+  // A group given by a sync that did not record it is still found once it is taken off.
+  {
+    const { core, extension } = fixture(t);
+    assert.equal(run(core, extension).status, 0);
+    const older = recommit(core, { base: ['pack.py', 'tools/run.sh'], extra: ['.github/extra.yml'] }, { 'pack.py': 'print("two")\n' });
+    syncedWithoutGiven(core, extension, older, ['base', 'extra'], ['pack.py', '.github/extra.yml']);
+    const config = JSON.parse(fs.readFileSync(path.join(extension, 'core.json'), 'utf8'));
+    config.core.groups = ['base'];
+    write(extension, 'core.json', JSON.stringify(config));
+    recommit(core, { base: ['pack.py', 'tools/run.sh'], extra: ['.github/extra.yml'] }, { 'pack.py': 'print("three")\n' });
+    const result = run(core, extension);
+    assert.equal(result.status, 1, result.stderr);
+    assert.ok(result.stderr.includes(`what ${older} shared, and it is still here:\n  .github/extra.yml\n`), result.stderr);
+  }
+  // A group the record names that the locked commit does not have is no refusal.
+  {
+    const { core, extension, commit } = fixture(t);
+    const later = recommit(core, { base: ['pack.py', 'tools/run.sh'], extra: ['.github/extra.yml'], more: ['more.txt'] },
+      { 'more.txt': 'more\n' });
+    write(extension, 'core.json', JSON.stringify({ core: { groups: ['base', 'more'] } }));
+    assert.equal(run(core, extension).status, 0);
+    fs.rmSync(path.join(extension, 'more.txt'));
+    syncedWithoutGiven(core, extension, commit, ['base'], []);
+    const config = JSON.parse(fs.readFileSync(path.join(extension, 'core.json'), 'utf8'));
+    assert.deepEqual(config.core.given, { commit: later, groups: ['base', 'more'] });
+    recommit(core, { base: ['pack.py', 'tools/run.sh'], extra: ['.github/extra.yml'] }, {}, ['more.txt']);
+    const result = run(core, extension);
+    assert.equal(result.status, 0, result.stderr);
   }
 });
 

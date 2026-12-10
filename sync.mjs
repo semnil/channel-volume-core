@@ -6,7 +6,7 @@
 //       Writes the files of the groups <extension>/core.json names, as
 //       <core>'s HEAD has them under shared/, to the same paths in
 //       <extension>, and locks that commit in core.json, with the groups it
-//       gave as core.given.
+//       gave and that commit again as core.given.
 //   node sync.mjs --check <core> <extension>
 //       Exits 1 when a file of those groups differs from the locked commit's
 //       copy, in its bytes or in whether it is executable.
@@ -18,10 +18,11 @@
 // the commit it locked before gave it, as that commit had it, and the commit
 // it is moving to does not give it: a file dropped, renamed or in a group the
 // extension no longer takes. What the commit locked before gave is the files of
-// the groups core.given records; a lock written before core.given was has no
-// record, and every group that commit has is read in its place. A copy that
-// differs from the commit that shared it, and a file of a group the lock does
-// not record as given, are the extension's own and are left alone.
+// the groups core.given records, where core.given names that commit. A lock
+// with no such record, or with one a sync that does not write it left beside
+// another commit, has every group of that commit read in its place. A copy
+// that differs from the commit that shared it, and a file of a group the lock
+// records it did not give, are the extension's own and are left alone.
 //
 // In a git repository whose core.filemode is false, as git sets it on Windows,
 // the executable bit is the one git's index holds: a sync sets it there, and a
@@ -118,14 +119,17 @@ function setIndexBit(extension, file, executable) {
 }
 
 // The groups the commit locked before gave the extension: those core.given
-// records, or, where the lock has no such record, every group of that commit.
+// records for that commit, or, where the lock has no record for it, every
+// group of that commit.
 function givenAt(core, config, previous) {
   const { given } = config.core;
   if (given === undefined) return Object.keys(groupsAt(core, previous));
-  if (!Array.isArray(given) || !given.every((g) => typeof g === 'string')) {
-    throw new Error(`${CONFIG}'s core.given is not a list of groups: ${JSON.stringify(given)}`);
+  if (typeof given !== 'object' || given === null || typeof given.commit !== 'string'
+    || !Array.isArray(given.groups) || !given.groups.every((g) => typeof g === 'string')) {
+    throw new Error(`${CONFIG}'s core.given is not a commit and its groups: ${JSON.stringify(given)}`);
   }
-  return given;
+  if (given.commit !== previous) return Object.keys(groupsAt(core, previous));
+  return given.groups;
 }
 
 // The files the commit locked before gave the extension that it still holds
@@ -179,7 +183,7 @@ function sync(core, extension) {
     console.log(`  = ${file}`);
   }
   config.core.commit = commit;
-  config.core.given = [...config.core.groups];
+  config.core.given = { commit, groups: [...config.core.groups] };
   fs.writeFileSync(path.join(extension, CONFIG), JSON.stringify(config, null, 2) + '\n');
   console.log(`\n=> ${files.length} files at ${commit}`);
 }
