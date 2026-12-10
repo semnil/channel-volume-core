@@ -26,7 +26,8 @@ channel-volume の拡張機能 ([yt-channel-volume](https://github.com/semnil/yt
 {
   "core": {
     "groups": ["base", "release", "auto-merge", "public"],
-    "commit": "<写しの元になった、このリポジトリのコミット>"
+    "commit": "<写しの元になった、このリポジトリのコミット>",
+    "given": { "commit": "<同じコミット>", "groups": ["base", "release", "auto-merge", "public"] }
   },
   "package": "yt-channel-volume",
   "icon": { "background": [26, 26, 46], "accent": [255, 0, 0], "letter": "Y" }
@@ -35,6 +36,7 @@ channel-volume の拡張機能 ([yt-channel-volume](https://github.com/semnil/yt
 
 - `core.groups`: その拡張機能が受け取る組
 - `core.commit`: `sync.mjs` が書きます
+- `core.given`: `sync.mjs` が書きます。記録したコミットと、そのコミットで渡した組です。次の同期は、これらの組のファイルを拡張機能がそのコミットのままの中身で持っていて、新しいコミットがもう渡さないとき、そのファイルの名前を挙げて止まります。ほかの組のファイルは拡張機能自身のものとして扱います。`core.given` が無いとき、または `core.commit` と違うコミットを書いているとき (`core.given` を書かない版の同期は `core.commit` だけを動かします) は、代わりに記録したコミットのすべての組を読みます
 - `package`: `pack.py` が zip に付ける名前 (版の前の部分)
 - `icon`: `gen_icons.py` が描く色と文字
 
@@ -48,7 +50,7 @@ channel-volume の拡張機能 ([yt-channel-volume](https://github.com/semnil/yt
    node <このリポジトリ>/sync.mjs <このリポジトリ> <拡張機能>
    ```
 
-   `sync.mjs` は、作業ツリーではなく、このリポジトリの `HEAD` のコミットからファイルを読みます。読んだファイルを拡張機能に書き、そのコミットを拡張機能の `core.json` に記録します。
+   `sync.mjs` は、作業ツリーではなく、このリポジトリの `HEAD` のコミットからファイルを読みます。読んだファイルを拡張機能に書き、そのコミットと、渡した組を拡張機能の `core.json` に記録します。
 
 ### 同期の準備
 

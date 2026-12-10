@@ -26,7 +26,8 @@ Each extension has a `core.json` at its root. Nothing the extension loads refers
 {
   "core": {
     "groups": ["base", "release", "auto-merge", "public"],
-    "commit": "<the commit of this repository the copies come from>"
+    "commit": "<the commit of this repository the copies come from>",
+    "given": { "commit": "<the same commit>", "groups": ["base", "release", "auto-merge", "public"] }
   },
   "package": "yt-channel-volume",
   "icon": { "background": [26, 26, 46], "accent": [255, 0, 0], "letter": "Y" }
@@ -35,6 +36,7 @@ Each extension has a `core.json` at its root. Nothing the extension loads refers
 
 - `core.groups`: the groups the extension takes
 - `core.commit`: written by `sync.mjs`
+- `core.given`: written by `sync.mjs`: the commit it locked and the groups it gave there. The next sync refuses, naming the file, where the extension still holds a file of these groups as that commit had it and the new commit no longer gives it; a file of another group is the extension's own. Where `core.given` is missing, or names another commit than `core.commit` (a sync from before `core.given` was written moves `core.commit` alone), every group of the locked commit is read in its place
 - `package`: the name `pack.py` gives the zip, before the version
 - `icon`: the colours and the mark `gen_icons.py` draws
 
@@ -48,7 +50,7 @@ Each extension has a `core.json` at its root. Nothing the extension loads refers
    node <this repository>/sync.mjs <this repository> <extension>
    ```
 
-   `sync.mjs` reads the files from this repository's `HEAD` commit, not from its working tree, writes them into the extension and records that commit in the extension's `core.json`.
+   `sync.mjs` reads the files from this repository's `HEAD` commit, not from its working tree, writes them into the extension and records that commit, and the groups it gave, in the extension's `core.json`.
 
 ### Setting up the sync
 
