@@ -154,7 +154,7 @@ test('sync and check refuse a group the commit does not have, and a config with 
 });
 
 test('a wrong argument list prints the usage', () => {
-  for (const args of [[], ['one'], ['--check', 'one'], ['-x', 'two']]) {
+  for (const args of [[], ['one'], ['--check', 'one'], ['--stage', 'one'], ['--stage', '--check', 'two'], ['-x', 'two']]) {
     const result = run(...args);
     assert.equal(result.status, 2, args.join(' '));
     assert.match(result.stderr, /^usage: /);
@@ -169,6 +169,23 @@ function recommit(core, groups, writes = {}, removes = []) {
   git(core, 'add', '-A');
   git(core, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-q', '-m', 'later');
   return git(core, 'rev-parse', 'HEAD');
+}
+
+for (const filemode of ['true', 'false']) {
+  test(`--stage takes only the lock and literal group paths (core.filemode=${filemode})`, (t) => {
+    const { core, extension } = fixture(t);
+    const commit = recommit(core, { base: ['[p]ack.py', 'tools/run.sh'], extra: ['pack.py'] },
+      { '[p]ack.py': 'from core\n' });
+    git(extension, 'init', '-q', '-b', 'main');
+    git(extension, 'config', 'core.filemode', filemode);
+    write(extension, 'pack.py', 'local only\n');
+    const result = run('--stage', core, extension);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(git(extension, 'diff', '--cached', '--name-only'), '[p]ack.py\ncore.json\ntools/run.sh');
+    assert.equal(git(extension, 'show', ':[p]ack.py'), 'from core');
+    assert.equal(JSON.parse(git(extension, 'show', ':core.json')).core.commit, commit);
+    assert.equal(git(extension, 'ls-files', '--others'), 'pack.py');
+  });
 }
 
 test('sync refuses, and writes nothing, where a file the last commit shared is still here unshared', (t) => {
