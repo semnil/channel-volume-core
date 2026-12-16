@@ -171,19 +171,22 @@ function recommit(core, groups, writes = {}, removes = []) {
   return git(core, 'rev-parse', 'HEAD');
 }
 
-test('--stage takes the lock and the literal paths of the selected group only', (t) => {
-  const { core, extension } = fixture(t);
-  const commit = recommit(core, { base: ['[p]ack.py', 'tools/run.sh'], extra: ['pack.py'] },
-    { '[p]ack.py': 'from core\n' });
-  git(extension, 'init', '-q', '-b', 'main');
-  write(extension, 'pack.py', 'local only\n');
-  const result = run('--stage', core, extension);
-  assert.equal(result.status, 0, result.stderr);
-  assert.equal(git(extension, 'diff', '--cached', '--name-only'), '[p]ack.py\ncore.json\ntools/run.sh');
-  assert.equal(git(extension, 'show', ':[p]ack.py'), 'from core');
-  assert.equal(JSON.parse(git(extension, 'show', ':core.json')).core.commit, commit);
-  assert.equal(git(extension, 'ls-files', '--others'), 'pack.py');
-});
+for (const filemode of ['true', 'false']) {
+  test(`--stage takes only the lock and literal group paths (core.filemode=${filemode})`, (t) => {
+    const { core, extension } = fixture(t);
+    const commit = recommit(core, { base: ['[p]ack.py', 'tools/run.sh'], extra: ['pack.py'] },
+      { '[p]ack.py': 'from core\n' });
+    git(extension, 'init', '-q', '-b', 'main');
+    git(extension, 'config', 'core.filemode', filemode);
+    write(extension, 'pack.py', 'local only\n');
+    const result = run('--stage', core, extension);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(git(extension, 'diff', '--cached', '--name-only'), '[p]ack.py\ncore.json\ntools/run.sh');
+    assert.equal(git(extension, 'show', ':[p]ack.py'), 'from core');
+    assert.equal(JSON.parse(git(extension, 'show', ':core.json')).core.commit, commit);
+    assert.equal(git(extension, 'ls-files', '--others'), 'pack.py');
+  });
+}
 
 test('sync refuses, and writes nothing, where a file the last commit shared is still here unshared', (t) => {
   for (const [why, setUp, named] of [

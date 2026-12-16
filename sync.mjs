@@ -41,7 +41,7 @@ const CONFIG = 'core.json';
 const COMMIT = /^[0-9a-f]{40}$/;
 
 function git(core, args) {
-  return execFileSync('git', ['-C', core, ...args], {
+  return execFileSync('git', ['-C', core, '--literal-pathspecs', ...args], {
     maxBuffer: 64 * 1024 * 1024,
     env: { ...process.env, LC_ALL: 'C' }
   });
@@ -187,7 +187,7 @@ function sync(core, extension, stage) {
   config.core.commit = commit;
   config.core.given = { commit, groups: [...config.core.groups] };
   fs.writeFileSync(path.join(extension, CONFIG), JSON.stringify(config, null, 2) + '\n');
-  if (stage) git(extension, ['--literal-pathspecs', 'add', '--', CONFIG, ...files]);
+  if (stage) git(extension, ['add', '--', CONFIG, ...files]);
   console.log(`\n=> ${files.length} files at ${commit}`);
 }
 
