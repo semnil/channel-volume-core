@@ -7,6 +7,8 @@
 //       <core>'s HEAD has them under shared/, to the same paths in
 //       <extension>, and locks that commit in core.json, with the groups it
 //       gave and that commit again as core.given.
+//   node sync.mjs --stage <core> <extension>
+//       Also stages core.json and just the files copied by this run.
 //   node sync.mjs --check <core> <extension>
 //       Exits 1 when a file of those groups differs from the locked commit's
 //       copy, in its bytes or in whether it is executable.
@@ -153,7 +155,7 @@ function leftBehind(core, extension, config, previous, files) {
   });
 }
 
-function sync(core, extension) {
+function sync(core, extension, stage) {
   const config = readConfig(extension);
   const commit = git(core, ['rev-parse', 'HEAD']).toString('utf8').trim();
   const files = filesOf(core, commit, config.core.groups);
@@ -185,6 +187,7 @@ function sync(core, extension) {
   config.core.commit = commit;
   config.core.given = { commit, groups: [...config.core.groups] };
   fs.writeFileSync(path.join(extension, CONFIG), JSON.stringify(config, null, 2) + '\n');
+  if (stage) git(extension, ['--literal-pathspecs', 'add', '--', CONFIG, ...files]);
   console.log(`\n=> ${files.length} files at ${commit}`);
 }
 
@@ -239,11 +242,13 @@ function check(core, extension) {
 
 function main(argv) {
   if (argv.length === 3 && argv[0] === '--check') return check(argv[1], argv[2]);
+  const stage = argv[0] === '--stage';
+  if (stage) argv = argv.slice(1);
   if (argv.length === 2 && !argv[0].startsWith('-')) {
-    sync(argv[0], argv[1]);
+    sync(argv[0], argv[1], stage);
     return 0;
   }
-  console.error('usage: sync.mjs <core> <extension> | sync.mjs --check <core> <extension>');
+  console.error('usage: sync.mjs [--stage] <core> <extension> | sync.mjs --check <core> <extension>');
   return 2;
 }
 

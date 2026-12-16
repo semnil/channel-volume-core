@@ -97,9 +97,13 @@ if [[ -n "${remote}" && "${made}" != "${SYNC_GIT_EMAIL} ${SYNC_GIT_EMAIL}" ]]; t
   exit 1
 fi
 
+# A commit would include any paths already staged by the caller.
+if ! git diff --cached --quiet --exit-code; then
+  echo "cannot sync with a staged change or an unreadable index" >&2
+  exit 1
+fi
 git switch -q -C "${branch}"
-node "${core}/sync.mjs" "${core}" .
-git add -A
+node "${core}/sync.mjs" --stage "${core}" .
 git -c user.name="${SYNC_GIT_NAME}" -c user.email="${SYNC_GIT_EMAIL}" \
   commit -q -m "chore: take the shared files from channel-volume-core ${head:0:7}"
 git push -q --force-with-lease="refs/heads/${branch}:${remote}" origin "HEAD:refs/heads/${branch}"

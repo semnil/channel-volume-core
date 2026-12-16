@@ -260,6 +260,28 @@ test('sync-core.sh stops where it cannot read the branch of a fulfilled pull req
   assert.equal(git(origin, 'rev-parse', BRANCH), ours, 'the branch stays');
 });
 
+test('sync-core.sh stages only copied paths and core.json', { skip: NO_BASH }, (t) => {
+  const { extension, origin, moveCore, run } = fixture(t);
+  moveCore('print("two")\n');
+  write(extension, 'unrelated.txt', 'local only');
+  const result = run();
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(git(origin, 'diff', '--name-only', 'main', BRANCH), 'core.json\npack.py');
+  assert.equal(git(extension, 'status', '--porcelain'), '?? unrelated.txt');
+});
+
+test('sync-core.sh refuses to commit existing staged work', { skip: NO_BASH }, (t) => {
+  const { extension, moveCore, run, calls } = fixture(t);
+  moveCore('print("two")\n');
+  write(extension, 'unrelated.txt', 'local only');
+  git(extension, 'add', '--', 'unrelated.txt');
+  const result = run();
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /cannot sync with a staged change/);
+  assert.equal(git(extension, 'diff', '--cached', '--name-only'), 'unrelated.txt');
+  assert.doesNotMatch(calls(), /^pr (create|edit|merge) /m);
+});
+
 test('sync-core.sh opens the pull request, and turns auto-merge on where the repository allows it', { skip: NO_BASH }, (t) => {
   const { core, origin, moveCore, run, calls, pushed } = fixture(t);
   const before = git(origin, 'rev-parse', 'main');
