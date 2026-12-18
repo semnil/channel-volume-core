@@ -20,7 +20,7 @@ The current rules on the code the extensions share: what is shared, how it reach
 
 ## A sync pull request with nothing left to take loses its branch first
 
-- Where an extension already locks `main` and a pull request from `sync/channel-volume-core` is still open, the run deletes the branch under a lease on the commit it read, and only then closes the pull request, by number, with a comment.
+- Where an extension already locks `main` and a pull request from `sync/channel-volume-core` is still open, the run deletes the branch under a lease on the commit it read, and only then closes the pull request, by number, with a comment. A pull request whose last commit someone else made or committed is left open. A branch that moves before it is deleted, or that cannot be deleted, fails the run with the pull request left open. A pull request from a fork is neither updated nor closed, whatever its branch is named (`README.md`, "Changing a shared file").
 - A head branch is deleted on merge only; a pull request closed unmerged keeps its branch unless the run removes it.
 
 ## A sync looks for a file left behind among the groups the lock gave
