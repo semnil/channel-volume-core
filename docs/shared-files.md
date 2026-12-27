@@ -2,7 +2,7 @@
 
 [日本語](shared-files.ja.md)
 
-What each file under `shared/` does in an extension. Each extension's own documents describe what it gives these files and how it uses them, and point here for the rest. Which files an extension takes, and how a change reaches it, are in the [README](../README.md).
+This guide describes how the files in `shared/` work across extensions. Each extension documents the inputs it supplies and how it uses the shared code. The [README](../README.md) lists the files each extension uses and explains how updates reach it.
 
 <a id="shared-code"></a>
 ## The shared code: `core/common.js`
