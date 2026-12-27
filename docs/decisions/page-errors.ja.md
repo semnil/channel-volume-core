@@ -7,7 +7,7 @@ Chrome が拡張機能ごとに持つエラー一覧に、拡張機能が何を�
 ## A page request's failure is kept out of the error list by its stack
 
 - 拡張機能が扱うページでページが出すリクエストは、ブリッジの名前付きの関数 (yt-channel-volume は `requestMadeOnWatchPage`、twitch-channel-volume は `requestMadeOnContentPage`) を通す。
-- ブリッジの `unhandledrejection` の受け手は、`Failed to fetch` という `TypeError` のうち、stack にその関数の `chrome-extension://` のフレームがあるものだけ、既定の動作を止める。どの promise にもハンドラを付けない。同じ文言の `TypeError` でも、そのフレームが無いもの (ページ自身の promise や、拡張機能が扱わないページで出たリクエスト) は一覧に載ったままにする。そのリクエストの中断や、ほかのエラーも同じ。
+- ブリッジの `unhandledrejection` の受け手は、`Failed to fetch` という `TypeError` のうち、stack にその関数の `chrome-extension://` のフレームがあるものだけ、既定の動作を止める。どの promise にもハンドラーを付けない。同じ文言の `TypeError` でも、そのフレームが無いもの (ページ自身の promise や、拡張機能が扱わないページで出たリクエスト) は一覧に載ったままにする。そのリクエストの中断や、ほかのエラーも同じ。
 - コードは、失敗した fetch の `TypeError` の stack が、`fetch` を呼んだ関数の名前を持つことを前提にしている。ページがその promise を await しても、そこから then でつないでも、何もしなくても同じ。ページが `Error.stackTraceLimit` を 0 にしていると、stack にフレームが無い。そのときは止めずに、一覧に載るままにする。
 - この経路を確かめるときは、止める失敗と止めない失敗を、1 回の実行の中で両方起こす。
 
