@@ -166,7 +166,7 @@ test('a failed coverage upload fails a pull request and leaves a push to main gr
     const uploads = text.split(/\n {6}- /).slice(1)
       .filter((step) => /^\s*uses: codecov\/codecov-action@/m.test(step));
     assert.equal(uploads.length, 1, `${what} uploads coverage in one step`);
-    assert.match(uploads[0], /^ {8}continue-on-error: \$\{\{ github\.event_name != 'pull_request' \}\}$/m, // docs/shared-files.md:155
+    assert.match(uploads[0], /^ {8}continue-on-error: \$\{\{ github\.event_name != 'pull_request' \}\}$/m, // docs/shared-files.md, "The other workflows"
       `${what} lets the upload fail only off a pull request`);
     assert.match(uploads[0], /^ {10}fail_ci_if_error: true$/m, `${what} fails the upload step when the upload fails`);
   }

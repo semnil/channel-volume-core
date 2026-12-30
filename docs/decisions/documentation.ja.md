@@ -12,7 +12,7 @@
 ## The shared parts are documented here, and an extension documents what it gives them
 
 - 共通コードと共通の道具が何をするかは、`docs/shared-files.md` と `docs/shared-files.ja.md` に 1 回だけ書く。部分ごとに分け、部分ごとに固定の `<a id>` を付ける。
-- 各拡張機能の `AGENTS.md` と `docs/gain-change-and-save.md` の対は、その拡張機能が共通部分に何を渡し、どう使うかを書き、ほかはここへリンクする。
+- 各拡張機能の `AGENTS.md`、`docs/architecture.md` の対、`docs/gain-change-and-save.md` の対は、その拡張機能が共通部分に何を渡し、どう使うかを書き、ほかはここへリンクする。
 - `test/docs.test.cjs` が、この文書に `core/common.js` のトップレベルの名前が全部あることと、2 つの言語の `<a id>` が同じであることを見張る。
 
 ## The Japanese counterpart of a decision record keeps the English headings
