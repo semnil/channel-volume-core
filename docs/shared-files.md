@@ -125,7 +125,28 @@ What holds a suite to more than being green. `equivalents.md` beside these scrip
   - `MUTATE_TIMEOUT_MS=<n>`: each run given n ms in place of 180 s.
 - `sweep.mjs --verify [<tree>]` writes nothing and runs no suite: it asks whether every entry of `equivalents.md` still names a mutant the code has.
 - `bail.mjs <pattern> <test command…>` runs a suite in a process group of its own and ends the run with exit 1 at the first line it prints that matches the pattern, so a mutant the suite kills costs the time to its first failure. That stop takes the whole group, and the suite's own clean-up does not run. A signal that reaches the run (Ctrl-C, the sweep's timeout) is passed to the group, what is left of it is killed once the suite has ended, and the run ends by that signal. A run no line matches ends as the suite ended, and what the suite started and left running is not stopped. A run it stops as failed is one the suite would have ended with a failure too, except where the suite, after printing that line, would have exited 0 or never ended: the sweep counts those as standing without `bail.mjs` and as killed with it. It refuses to run on Windows (exit 2), which has no process groups.
-- `sweep-all.sh <tree> <report> <suite command> <file>…` sweeps each file in turn into one report, and stops where a sweep stopped rather than leaving an empty section.
+- `sweep-all.sh <tree> <report> <suite command> <file>…` sweeps each file in turn into one report, and stops where a sweep stopped rather than leaving an empty section. The suite command is one argument, handed to `sh -c`, so a command of several words is quoted. The settings above reach each of its sweeps, but the count that `MUTATE_COUNT=1` prints is not written to the report. With `MUTATE_SHARD`, two runs of it in two trees split every file between them.
+
+Running a sweep:
+
+- Give it a separate worktree rather than the checkout being worked in: the sweep writes its mutants into the tree it is given.
+- Do not edit that tree's tests while the sweep runs: the runs after the edit would hold the mutants to another suite than the ones before it.
+- A sweep ended with `kill -9` puts nothing back. The tree may hold a mutant, and the marker `.mutation-sweep-running` stays at its root, so the next sweep of that tree refuses to start (exit 2). Restore the source in that tree with `git checkout -- <file>`, then remove the marker.
+- Two sweeps of one source at once take two worktrees, half of the mutants each:
+
+  ```sh
+  MUTATE_SHARD=0/2 node tools/mutation/sweep.mjs <worktree-a> <source> \
+    node tools/mutation/bail.mjs '<pattern>' <test command…>
+  MUTATE_SHARD=1/2 node tools/mutation/sweep.mjs <worktree-b> <source> \
+    node tools/mutation/bail.mjs '<pattern>' <test command…>
+  ```
+
+- When the file swept is `sweep.mjs` or `bail.mjs`, which is done in this repository alone, both are run from a clone of it rather than from the tree being swept:
+
+  ```sh
+  node <clone>/shared/tools/mutation/sweep.mjs <worktree> shared/tools/mutation/bail.mjs \
+    node <clone>/shared/tools/mutation/bail.mjs '^(✖|not ok) ' node --test test/bail.test.cjs
+  ```
 
 <a id="coverage"></a>
 ## The coverage report: `tools/coverage/v8-to-lcov.mjs`
@@ -156,4 +177,5 @@ Fetches the commit `core.json` locks from this repository and runs that commit's
 - `sync-core.yaml`: the daily pull request that takes this repository's `main` ([README](../README.md#changing-a-shared-file)).
 - `dependabot-auto-merge.yml` and its test: auto-merge for a patch or minor update Dependabot alone wrote.
 - `.gitattributes` checks every shared file out with LF line endings.
+- `.github/CODEOWNERS`, `.github/FUNDING.yml` and the issue templates under `.github/ISSUE_TEMPLATE/` belong to the `public` group: they ask the owner for a review of a pull request, name the account the Sponsor button leads to, and give a new issue the form of a bug report or a feature request.
 - `issue-auto-assign.yml` and `.github/tests/issue-auto-assign.test.cjs` belong to the `public` group. New issues receive `semnil` as an additional assignee; the permanent feedback entry points are excluded. Edited or reopened issues are not reassigned. Pull requests run the test with a read-only token; the assignment job runs no repository code and holds only `issues: write`. Issues created with `GITHUB_TOKEN` do not trigger this workflow; their creator must include `assignees: [semnil]` in the creation request.

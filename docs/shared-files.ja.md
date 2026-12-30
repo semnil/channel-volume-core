@@ -125,7 +125,28 @@
   - `MUTATE_TIMEOUT_MS=<n>`: 1 回の走行の上限を 180 秒から n ミリ秒にする。
 - `sweep.mjs --verify [<tree>]`: 何も書かず、テストも走らせない。`equivalents.md` の各項目が、今のコードにある変異をまだ指しているかを確かめる。
 - `bail.mjs <pattern> <test command…>`: テストを専用のプロセスグループで走らせ、パターンに合う行が最初に出たところで exit 1 で終える。テストが落とす変異は、最初の失敗までの時間で済む。このときはグループごと止め、テスト自身の後始末は走らない。走行に届いたシグナル (Ctrl-C・掃引の時間切れ) はグループへ渡し、テストが終わったらグループの残りを止め、そのシグナルで終わる。合う行が無ければテストの終わり方のまま終わり、テストが起動して残したものは止めない。失敗として止めた走行は、テストもそのまま失敗で終えたはずのものだが、その行を出した後にテストが 0 で終わるか終わらないはずだった場合は別で、掃引は `bail.mjs` 無しでは生き残り、有りでは落ちたと数える。プロセスグループの無い Windows では走らない (exit 2)。
-- `sweep-all.sh <tree> <report> <suite command> <file>…`: ファイルを 1 つずつ掃引して 1 つの報告にまとめる。途中で止まった掃引があれば、空の節を残さずに全体を止める。
+- `sweep-all.sh <tree> <report> <suite command> <file>…`: ファイルを 1 つずつ掃引して 1 つの報告にまとめる。途中で止まった掃引があれば、空の節を残さずに全体を止める。テストのコマンドは 1 つの引数で、`sh -c` に渡す。そのため、2 語以上のコマンドは引用符で囲む。上の指定は、それぞれの掃引に届く。ただし、`MUTATE_COUNT=1` が出す数は報告に書かれない。`MUTATE_SHARD` を付けて 2 つのツリーで 1 本ずつ走らせると、どのファイルも 2 本で分け合う。
+
+掃引の走らせ方:
+
+- 作業中のチェックアウトではなく、別の worktree を渡す。掃引は、渡されたツリーに変異を書き込む。
+- 掃引が走っている間は、そのツリーのテストを編集しない。編集した後の走行は、前の走行とは別のテストで変異を調べることになる。
+- `kill -9` で終わらせた掃引は、何も元に戻さない。ツリーに変異が残っていることがあり、印の `.mutation-sweep-running` もツリーの直下に残るので、そのツリーの次の掃引は始まらない (exit 2)。そのツリーで `git checkout -- <file>` を実行してソースを元に戻し、それから印を消す。
+- 1 つのソースを 2 本の掃引で同時に調べるときは、worktree を 2 つ使い、変異を半分ずつ受け持たせる:
+
+  ```sh
+  MUTATE_SHARD=0/2 node tools/mutation/sweep.mjs <worktree-a> <source> \
+    node tools/mutation/bail.mjs '<pattern>' <test command…>
+  MUTATE_SHARD=1/2 node tools/mutation/sweep.mjs <worktree-b> <source> \
+    node tools/mutation/bail.mjs '<pattern>' <test command…>
+  ```
+
+- 掃引するファイルが `sweep.mjs` か `bail.mjs` のとき (このリポジトリだけで行う) は、掃引されるツリーのものではなく、このリポジトリのクローンにあるものを、両方とも使う:
+
+  ```sh
+  node <clone>/shared/tools/mutation/sweep.mjs <worktree> shared/tools/mutation/bail.mjs \
+    node <clone>/shared/tools/mutation/bail.mjs '^(✖|not ok) ' node --test test/bail.test.cjs
+  ```
 
 <a id="coverage"></a>
 ## カバレッジの報告: `tools/coverage/v8-to-lcov.mjs`
@@ -156,4 +177,5 @@
 - `sync-core.yaml`: このリポジトリの `main` を取り込む毎日の PR ([README](../README.ja.md))。
 - `dependabot-auto-merge.yml` とそのテスト: Dependabot だけが書いたパッチ・マイナーの更新を自動でマージする。
 - `.gitattributes`: 共通ファイルをすべて LF の改行で取り出す。
+- `.github/CODEOWNERS`・`.github/FUNDING.yml`・`.github/ISSUE_TEMPLATE/` の Issue のテンプレート: `public` グループに入る。順に、PR のレビューを持ち主に頼む、Sponsor ボタンの行き先のアカウントを決める、新しい Issue に不具合の報告か機能の要望の書式を付ける。
 - `issue-auto-assign.yml` と `.github/tests/issue-auto-assign.test.cjs` は `public` グループに含まれる。新しい Issue の担当者に `semnil` を追加し、既存の担当者は残す。固定の問い合わせ窓口 は除外する。Issue の編集・再オープンでは割り当てない。PR では読み取り専用のトークンでテストを実行する。割り当て用ジョブはリポジトリのコードを実行せず、`issues: write` だけを持つ。`GITHUB_TOKEN` で作成した Issue では起動しないため、その作成処理で `assignees: [semnil]` を指定する。

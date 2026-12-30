@@ -12,7 +12,7 @@ The current rules on the documents of this repository and of the extensions, bes
 ## The shared parts are documented here, and an extension documents what it gives them
 
 - What the shared code and the shared tools do is written once, in `docs/shared-files.md` and `docs/shared-files.ja.md`, part by part, each part under a fixed `<a id>`.
-- An extension's `AGENTS.md` and its `docs/gain-change-and-save.md` pair say what that extension hands those parts and how it uses them, and link here for the rest.
+- An extension's `AGENTS.md`, its `docs/architecture.md` pair and its `docs/gain-change-and-save.md` pair say what that extension hands those parts and how it uses them, and link here for the rest.
 - `test/docs.test.cjs` holds the document to every top-level name of `core/common.js` and holds the two languages to the same anchors.
 
 ## The Japanese counterpart of a decision record keeps the English headings

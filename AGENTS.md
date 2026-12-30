@@ -39,22 +39,14 @@ NODE_V8_COVERAGE=<dir> node --test test/*.test.cjs test/*.test.mjs
 node coverage-copies.mjs <dir>
 node shared/tools/coverage/v8-to-lcov.mjs <dir> coverage.lcov sync.mjs $(git ls-files 'shared/*.mjs' 'shared/*.js')
 
-# Sweep one shared file for mutants the tests let through (writes into the tree
-# it is given, so give it a worktree rather than the checkout being worked in).
-# The tests run through bail.mjs, which stops what a run started when the run is
-# stopped: sweep.mjs stops only the command it started, and a test that starts a
-# process leaves it running past a timeout otherwise. When the file swept is
-# sweep.mjs or bail.mjs, run both from a clone of this repository rather than
-# from the tree being swept. MUTATE_TIMEOUT_MS=<n> gives each run n ms instead
-# of 180 s; the sweep's own tests use it to reach a hung run in seconds.
-# A sweep ended with kill -9 puts nothing back: restore the source in that tree
-# with git checkout -- <file> and remove .mutation-sweep-running from its root.
-# Do not edit a tree's tests while a sweep of that tree runs: the runs after
-# the edit hold the mutants to another suite than the ones before it
+# Sweep one shared file for mutants the tests let through, with the tests run
+# through bail.mjs. Run it in a separate worktree, and do not edit the tests of
+# that tree while it runs. When the file swept is sweep.mjs or bail.mjs, run both
+# from a clone of this repository rather than from the tree being swept. The
+# settings, the command for that, running several sweeps at once and recovering
+# from a killed one: docs/shared-files.md, "The mutation sweep"
 node shared/tools/mutation/sweep.mjs <worktree> shared/tools/coverage/v8-to-lcov.mjs \
   node shared/tools/mutation/bail.mjs '^(✖|not ok) ' node --test test/coverage.test.cjs
-node <clone>/shared/tools/mutation/sweep.mjs <worktree> shared/tools/mutation/bail.mjs \
-  node <clone>/shared/tools/mutation/bail.mjs '^(✖|not ok) ' node --test test/bail.test.cjs
 
 # Ask whether the record still names sites the code has (no test is run)
 node shared/tools/mutation/sweep.mjs --verify .
@@ -71,7 +63,7 @@ python3 -B -c "import ast,pathlib; [ast.parse(p.read_text()) for p in pathlib.Pa
 
 ## Conventions
 
-- **Override of the global CLAUDE.md's 「ドキュメント」 language rule**: `README.md` is English and `README.ja.md` is its Japanese counterpart; `AGENTS.md` is English only
+- **Override of the language rule in the global rules' `rules-documents.md`**: `README.md` is English and `README.ja.md` is its Japanese counterpart; `AGENTS.md` is English only
 - A change to a file under `shared/` comes with its tests under `test/`, and with `docs/shared-files.md` and `docs/shared-files.ja.md` where it changes what a part does, in the same pull request. It reaches the extensions only through `sync.mjs` after it is merged here: each extension's Sync Core workflow runs it daily and opens the pull request (README.md, "Changing a shared file"), or it is run by hand
 - A change that moves a declaration out of an extension into `shared/core/` reaches that extension as one pull request holding both the copy of the shared file and the removal of the extension's own declaration. The scripts of one context share their top-level `const` and `let`, so the copy alone declares the name twice and the script that declares it again fails to load; the daily sync's pull request stops at the extension's CI until the removal is in it
 - A change to which scripts share a scope, to the order they are injected in, or to what the manifest makes one script depend on is loaded into a real Chrome (CDP `Extensions.loadUnpacked`) and seen to raise no exception before it merges, here and in an extension alike. The Node suites alone do not pass such a change
